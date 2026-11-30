@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """SecureGate : orchestrateur de la chaîne de contrôles (arrêt au premier échec)."""
+import json
 import shutil
+import socket
 import subprocess
 import sys
+import tempfile
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -19,6 +24,52 @@ def outil(nom):
     return shutil.which(nom)
 
 
+CODE_SERVEUR = (
+    "import sys\n"
+    "from app.main import create_app\n"
+    "create_app(sys.argv[1]).run(host='127.0.0.1', port=int(sys.argv[2]))\n"
+)
+
+
+def port_libre():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def smoke_test():
+    """Démarre l'application sur un port libre et vérifie /health. Retourne (réussite, sortie)."""
+    port = port_libre()
+    url = "http://127.0.0.1:%d/health" % port
+    with tempfile.TemporaryDirectory() as dossier:
+        base = str(Path(dossier) / "smoke.db")
+        serveur = subprocess.Popen([PY, "-c", CODE_SERVEUR, base, str(port)], cwd=RACINE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            limite = time.monotonic() + 10
+            while time.monotonic() < limite and serveur.poll() is None:
+                try:
+                    with urllib.request.urlopen(url, timeout=1) as reponse:
+                        corps = json.loads(reponse.read().decode("utf-8"))
+                    if corps.get("status") == "ok":
+                        return True, "GET /health : 200 %s" % corps
+                    return False, "Réponse inattendue de /health : %s" % corps
+                except urllib.error.HTTPError as erreur:
+                    return False, "GET /health : réponse HTTP %d au lieu de 200" % erreur.code
+                except (urllib.error.URLError, OSError):
+                    time.sleep(0.2)
+            return False, "L'application n'a pas répondu sur /health (démarrage impossible)."
+        finally:
+            serveur.terminate()
+            try:
+                trace = serveur.communicate(timeout=5)[0]
+            except subprocess.TimeoutExpired:
+                serveur.kill()
+                trace = serveur.communicate()[0]
+            if trace and serveur.returncode not in (0, -15):
+                print("    Sortie de l'application :\n" + extrait(trace.strip(), 15))
+
+
 def etapes():
     semgrep = outil("semgrep")
     commande_semgrep = None
@@ -28,6 +79,7 @@ def etapes():
     return [
         {"num": 1, "nom": "Tests fonctionnels", "code": 10,
          "cmd": [PY, "-m", "pytest", "-q", "--cov=app", "--cov-fail-under=80"]},
+        {"num": 2, "nom": "Démarrage de l'application", "code": 15, "fonction": smoke_test},
         {"num": 3, "nom": "Détection de secrets", "code": 20,
          "cmd": [PY, "security/secret_scan.py", "app"]},
         {"num": 4, "nom": "Analyse Bandit", "code": 30,
@@ -38,6 +90,8 @@ def etapes():
 
 def executer(etape):
     """Retourne (réussite, sortie). réussite vaut None si l'outil est introuvable."""
+    if "fonction" in etape:
+        return etape["fonction"]()
     if etape["cmd"] is None:
         return None, "Outil introuvable : lancez « make setup »."
     resultat = subprocess.run(etape["cmd"], capture_output=True, text=True, cwd=RACINE)
