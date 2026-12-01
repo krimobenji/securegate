@@ -53,3 +53,10 @@ hooks: ## Active les hooks Git SecureGate
 unhooks: ## Desactive les hooks Git SecureGate
 	git config --unset core.hooksPath
 	@echo "Hooks desactives."
+
+.PHONY: install doctor
+install: ## Installation en une commande (venv, dependances, hooks)
+	sh scripts/install.sh
+
+doctor: ## Diagnostic de l environnement
+	python3 scripts/doctor.py
