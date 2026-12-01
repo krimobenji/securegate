@@ -2,3 +2,6 @@
 .git/
 __pycache__/
 .pytest_cache/
+rapports/
+*.db
+.coverage

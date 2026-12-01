@@ -64,3 +64,14 @@ doctor: ## Diagnostic de l environnement
 .PHONY: demo
 demo: ## Demonstration automatique (commits et pushs refuses puis acceptes)
 	python3 scripts/demo.py $(ARGS)
+
+.PHONY: docker-pipeline docker-up docker-down
+docker-pipeline: ## Chaine SecureGate dans un conteneur (rien a installer)
+	docker compose build securegate
+	docker compose run --rm securegate
+
+docker-up: ## Lance lapplication dans Docker (http://127.0.0.1:5000)
+	docker compose up -d --build app
+
+docker-down: ## Arrete lapplication Docker
+	docker compose down

@@ -1,0 +1,28 @@
+services:
+  # L'application SecureGate : docker compose up -d app
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python -m flask --app app.main:create_app run --host 0.0.0.0 --port 5000
+    environment:
+      SECUREGATE_DB: /data/securegate.db
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - donnees:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # La chaîne de contrôles : docker compose run --rm securegate
+  securegate:
+    build:
+      context: .
+      dockerfile: Dockerfile.securegate
+    profiles: ["controle"]
+
+volumes:
+  donnees:

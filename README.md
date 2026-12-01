@@ -103,3 +103,9 @@ Ensuite, chaque `git commit` (contrôle rapide : secrets, Bandit, Semgrep) et ch
 Un problème ? `make doctor` diagnostique l'environnement et indique le correctif.
 Les hooks peuvent être désactivés avec `make unhooks` et réactivés avec `make hooks`.
 Limite connue : `git commit --no-verify` contourne les hooks locaux (le contrôle côté serveur est prévu au Sprint 6).
+
+## Docker
+
+- `make docker-up` : lance l'application dans un conteneur (http://127.0.0.1:5000), `make docker-down` pour l'arrêter.
+- `make docker-pipeline` : lance toute la chaîne SecureGate dans un conteneur, sans rien installer (seul Docker est requis).
+  Pour lire le code de retour précis (10, 20, 30...) : `docker compose run --rm securegate; echo $?`
