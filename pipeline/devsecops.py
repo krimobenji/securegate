@@ -217,18 +217,111 @@ def afficher_constats(resultat):
     print("")
 
 
-def main():
+# --------------------------------------------------------------------------
+# Traces : un dossier horodaté par exécution (rapports/AAAA-MM-JJ_HHMMSS/)
+# --------------------------------------------------------------------------
+import io
+import xml.etree.ElementTree as ET
+from datetime import datetime
+
+DOSSIER_RAPPORTS = RACINE / "rapports"
+DETAIL_MAX = 4000
+
+
+class Tee:
+    """Écrit en même temps à l'écran et dans une copie mémoire (pour console.log)."""
+
+    def __init__(self, *flux):
+        self.flux = flux
+
+    def write(self, texte):
+        for flux in self.flux:
+            flux.write(texte)
+        return len(texte)
+
+    def flush(self):
+        for flux in self.flux:
+            flux.flush()
+
+
+def creer_dossier(debut):
+    base = debut.strftime("%Y-%m-%d_%H%M%S")
+    dossier = DOSSIER_RAPPORTS / base
+    suffixe = 1
+    while dossier.exists():
+        suffixe += 1
+        dossier = DOSSIER_RAPPORTS / ("%s_%d" % (base, suffixe))
+    dossier.mkdir(parents=True)
+    return dossier
+
+
+def ecrire_rapport(dossier, debut, bilan, code):
+    rapport = {
+        "projet": "SecureGate",
+        "date": debut.isoformat(timespec="seconds"),
+        "verdict": "AUTORISEE" if code == 0 else "BLOQUEE",
+        "exit_code": code,
+        "etape_bloquante": bilan["bloquante"],
+        "etapes": [{**e, "detail": e["detail"][-DETAIL_MAX:]} for e in bilan["etapes"]],
+    }
+    (dossier / "report.json").write_text(
+        json.dumps(rapport, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def ecrire_junit(dossier, bilan):
+    etapes_ = bilan["etapes"]
+    echecs = sum(1 for e in etapes_ if e["statut"] == "echec")
+    erreurs = sum(1 for e in etapes_ if e["statut"] == "env")
+    ignores = sum(1 for e in etapes_ if e["statut"] == "non_execute")
+    suite = ET.Element("testsuite", name="SecureGate", tests=str(len(etapes_)),
+                       failures=str(echecs), errors=str(erreurs), skipped=str(ignores))
+    for e in etapes_:
+        cas = ET.SubElement(suite, "testcase", classname="securegate",
+                            name="%d-%s" % (e["num"], e["nom"]), time="%.2f" % e["duree_s"])
+        if e["statut"] == "echec":
+            ET.SubElement(cas, "failure", message="code %d" % e["code"]).text = e["detail"][-DETAIL_MAX:]
+        elif e["statut"] == "env":
+            ET.SubElement(cas, "error", message="environnement").text = e["detail"]
+        elif e["statut"] == "non_execute":
+            ET.SubElement(cas, "skipped")
+    ET.ElementTree(suite).write(dossier / "junit.xml", encoding="utf-8", xml_declaration=True)
+
+
+def ajouter_historique(dossier, debut, bilan, code):
+    if code == 0:
+        resume = "AUTORISEE"
+    else:
+        resume = "BLOQUEE  étape %s" % bilan["bloquante"]
+    ligne = "%s | code %-2d | %s | %s\n" % (debut.strftime("%Y-%m-%d %H:%M:%S"), code, resume,
+                                            chemin_relatif(dossier))
+    with open(DOSSIER_RAPPORTS / "historique.log", "a", encoding="utf-8") as fichier:
+        fichier.write(ligne)
+
+
+# --------------------------------------------------------------------------
+# La chaîne complète
+# --------------------------------------------------------------------------
+def lancer_chaine():
+    """Exécute les étapes dans l'ordre. Retourne (code, bilan)."""
     print("SecureGate : chaîne de contrôles\n")
     liste = etapes()
+    bilan = {"bloquante": None, "etapes": [
+        {"num": e["num"], "nom": e["nom"], "statut": "non_execute", "code": 0,
+         "duree_s": 0.0, "constats": [], "detail": ""} for e in liste]}
     for index, etape in enumerate(liste):
         debut = time.perf_counter()
         resultat = executer(etape)
         duree = time.perf_counter() - debut
         titre = ("[%d/%d] %s " % (etape["num"], NB_ETAPES, etape["nom"])).ljust(38, ".")
+        enreg = bilan["etapes"][index]
+        enreg.update(statut=resultat["statut"], duree_s=round(duree, 2),
+                     constats=resultat["constats"], detail=resultat["detail"])
         if resultat["statut"] == "ok":
             print("%s OK (%.1f s)" % (titre, duree))
             continue
         code = 2 if resultat["statut"] == "env" else etape["code"]
+        enreg["code"] = code
+        bilan["bloquante"] = "%d/%d %s" % (etape["num"], NB_ETAPES, etape["nom"])
         print("%s %s" % (titre, "ENVIRONNEMENT" if code == 2 else "ÉCHEC (code %d)" % code))
         afficher_constats(resultat)
         suivantes = ["%d (%s)" % (e["num"], e["nom"]) for e in liste[index + 1:]]
@@ -236,9 +329,27 @@ def main():
         print("  Étape bloquante      : %d/%d, %s" % (etape["num"], NB_ETAPES, etape["nom"]))
         print("  Étapes non exécutées : %s" % (", ".join(suivantes) if suivantes else "aucune"))
         print("  Code de retour       : %d" % code)
-        return code
+        return code, bilan
     print("\nLIVRAISON AUTORISÉE")
-    return 0
+    return 0, bilan
+
+
+def main():
+    debut = datetime.now()
+    dossier = creer_dossier(debut)
+    console = io.StringIO()
+    ecran = sys.stdout
+    sys.stdout = Tee(ecran, console)
+    try:
+        code, bilan = lancer_chaine()
+    finally:
+        sys.stdout = ecran
+    (dossier / "console.log").write_text(console.getvalue(), encoding="utf-8")
+    ecrire_rapport(dossier, debut, bilan, code)
+    ecrire_junit(dossier, bilan)
+    ajouter_historique(dossier, debut, bilan, code)
+    print("Traces : %s/" % chemin_relatif(dossier))
+    return code
 
 
 if __name__ == "__main__":
