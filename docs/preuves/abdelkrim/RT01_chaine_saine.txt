@@ -1,0 +1,11 @@
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. OK (1.6 s)
+[2/5] Démarrage de l'application ..... OK (0.2 s)
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.2 s)
+[5/5] Règles Semgrep ................. OK (3.2 s)
+
+LIVRAISON AUTORISÉE
+Traces : rapports/2026-12-01_200105/
+code de retour : 0

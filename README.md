@@ -66,3 +66,27 @@ Couverture de code : `make coverage` (seuil bloquant à 80 %).
 | `bug` | Erreur fonctionnelle (409 devenu 200) | pytest |
 
 Injecter : `make defect NAME=sqli` — Corriger : `make fix NAME=sqli` — Tout remettre sain : `make fix-all`.
+
+## Chaîne DevSecOps (Sprint 4)
+
+Lancer toute la chaîne de contrôles : `make pipeline` (ou `python3 pipeline/devsecops.py`).
+
+La chaîne s'arrête au premier échec et la livraison est alors bloquée.
+
+| Étape | Contrôle | Code si échec |
+|---|---|---|
+| 1 | Tests fonctionnels et couverture (80 % minimum) | 10 |
+| 2 | Démarrage réel de l'application (/health) | 15 |
+| 3 | Détection de secrets | 20 |
+| 4 | Analyse Bandit | 30 |
+| 5 | Règles Semgrep | 40 |
+
+Autres codes : `2` environnement incomplet (outil manquant), `64` mauvaise utilisation de la commande.
+
+Options : `make pipeline ARGS="--keep-going"` (tout voir), `ARGS="--stages 1,3"` (étapes choisies),
+`ARGS="--strict"` (Bandit signale aussi les alertes faibles). Un contrôle partiel n'autorise jamais la livraison.
+
+Chaque exécution laisse ses traces dans `rapports/AAAA-MM-JJ_HHMMSS/` (console.log, report.json, junit.xml)
+et une ligne dans `rapports/historique.log`. Ce dossier n'est pas versionné.
+
+Recette : voir `docs/recette_sprint4.md`.
