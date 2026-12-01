@@ -41,3 +41,7 @@ fix: ## Corrige un défaut : make fix NAME=sqli
 
 fix-all: ## Remet le code sain (corrige tous les défauts)
 	$(PY) scripts/defect.py fix-all
+
+.PHONY: pipeline
+pipeline: ## Chaine DevSecOps complete (ARGS="--keep-going")
+	python3 pipeline/devsecops.py $(ARGS)

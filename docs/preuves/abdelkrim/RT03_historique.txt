@@ -1,0 +1,18 @@
+2026-12-01 15:06:02 | code 30 | BLOQUEE  étape 4/5 Analyse Bandit | rapports/2026-12-01_150602
+2026-12-01 15:17:12 | code 0  | AUTORISEE | rapports/2026-12-01_151712
+2026-12-01 15:19:51 | code 0  | AUTORISEE | rapports/2026-12-01_151951
+2026-12-01 15:21:52 | code 0  | AUTORISEE | rapports/2026-12-01_152152
+2026-12-01 15:36:41 | code 0  | AUTORISEE | rapports/2026-12-01_153641
+2026-12-01 15:37:29 | code 0  | PARTIEL  étapes 1,3 | rapports/2026-12-01_153729
+2026-12-01 15:37:43 | code 0  | PARTIEL  étapes 3,4 | rapports/2026-12-01_153743
+2026-12-01 15:38:52 | code 0  | AUTORISEE | rapports/2026-12-01_153852
+2026-12-01 15:39:54 | code 20 | BLOQUEE  3/5 Détection de secrets ; 4/5 Analyse Bandit ; 5/5 Règles Semgrep | rapports/2026-12-01_153954
+2026-12-01 15:40:50 | code 20 | BLOQUEE  3/5 Détection de secrets | rapports/2026-12-01_154050
+2026-12-01 15:41:58 | code 2  | ENVIRONNEMENT | rapports/2026-12-01_154158
+2026-12-01 15:42:14 | code 0  | PARTIEL  étapes 1,2,3,4 | rapports/2026-12-01_154214
+2026-12-01 15:47:29 | code 0  | AUTORISEE | rapports/2026-12-01_154729
+2026-12-01 19:59:33 | code 0  | AUTORISEE | rapports/2026-12-01_195933
+2026-12-01 19:59:56 | code 0  | PARTIEL  étapes 1,3 | rapports/2026-12-01_195956
+2026-12-01 20:01:05 | code 0  | AUTORISEE | rapports/2026-12-01_200105
+2026-12-01 20:01:42 | code 30 | BLOQUEE  4/5 Analyse Bandit | rapports/2026-12-01_200142
+2026-12-01 20:02:20 | code 0  | AUTORISEE | rapports/2026-12-01_200220
