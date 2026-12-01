@@ -259,9 +259,10 @@ def ecrire_rapport(dossier, debut, bilan, code):
     rapport = {
         "projet": "SecureGate",
         "date": debut.isoformat(timespec="seconds"),
-        "verdict": "AUTORISEE" if code == 0 else "BLOQUEE",
+        "verdict": bilan["verdict"],
         "exit_code": code,
-        "etape_bloquante": bilan["bloquante"],
+        "options": bilan["options"],
+        "etapes_en_echec": bilan["echecs"],
         "etapes": [{**e, "detail": e["detail"][-DETAIL_MAX:]} for e in bilan["etapes"]],
     }
     (dossier / "report.json").write_text(
@@ -288,10 +289,13 @@ def ecrire_junit(dossier, bilan):
 
 
 def ajouter_historique(dossier, debut, bilan, code):
-    if code == 0:
-        resume = "AUTORISEE"
+    verdict = bilan["verdict"]
+    if verdict == "BLOQUEE":
+        resume = "BLOQUEE  " + " ; ".join(bilan["echecs"])
+    elif verdict == "PARTIEL":
+        resume = "PARTIEL  étapes " + ",".join(str(n) for n in bilan["options"]["stages"])
     else:
-        resume = "BLOQUEE  étape %s" % bilan["bloquante"]
+        resume = verdict
     ligne = "%s | code %-2d | %s | %s\n" % (debut.strftime("%Y-%m-%d %H:%M:%S"), code, resume,
                                             chemin_relatif(dossier))
     with open(DOSSIER_RAPPORTS / "historique.log", "a", encoding="utf-8") as fichier:
@@ -299,16 +303,110 @@ def ajouter_historique(dossier, debut, bilan, code):
 
 
 # --------------------------------------------------------------------------
+# Options de la ligne de commande
+# --------------------------------------------------------------------------
+import argparse
+import importlib.util
+
+CODE_USAGE = 64
+MODULES_REQUIS = {1: ["pytest", "pytest_cov"], 4: ["bandit"]}
+
+
+class AnalyseurArguments(argparse.ArgumentParser):
+    """Comme argparse, mais une mauvaise utilisation sort avec le code 64."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        sys.stderr.write("Erreur d'utilisation : %s\n" % message)
+        sys.exit(CODE_USAGE)
+
+
+def lire_selection(texte):
+    """'1,3' ou '3-5' devient [1, 3] ou [3, 4, 5]. Lève ValueError si le texte est invalide."""
+    if not texte:
+        return list(range(1, NB_ETAPES + 1))
+    numeros = set()
+    try:
+        for morceau in texte.split(","):
+            if "-" in morceau:
+                debut, fin = morceau.split("-", 1)
+                numeros.update(range(int(debut), int(fin) + 1))
+            else:
+                numeros.add(int(morceau))
+    except ValueError:
+        raise ValueError("--stages attend des numéros, par exemple 1,3 ou 3-5 (reçu : %r)" % texte)
+    if not numeros or min(numeros) < 1 or max(numeros) > NB_ETAPES:
+        raise ValueError("--stages : les numéros d'étape vont de 1 à %d" % NB_ETAPES)
+    return sorted(numeros)
+
+
+def lire_arguments(argv):
+    analyseur = AnalyseurArguments(prog="devsecops.py",
+                                   description="SecureGate : chaîne de contrôles bloquante.")
+    analyseur.add_argument("--keep-going", action="store_true",
+                           help="continuer après un échec et lister tous les problèmes")
+    analyseur.add_argument("--strict", action="store_true",
+                           help="Bandit signale aussi les alertes de gravité faible")
+    analyseur.add_argument("--stages", metavar="LISTE",
+                           help="n'exécuter que ces étapes, par exemple 1,3 ou 3-5")
+    args = analyseur.parse_args(argv)
+    try:
+        args.selection = lire_selection(args.stages)
+    except ValueError as erreur:
+        analyseur.error(str(erreur))
+    return args
+
+
+def appliquer_strict(liste):
+    """Mode strict : Bandit passe de « gravité moyenne et plus » (-ll) à « toutes » (-l)."""
+    for etape in liste:
+        if etape["num"] == 4:
+            etape["cmd"] = ["-l" if mot == "-ll" else mot for mot in etape["cmd"]]
+
+
+def verifier_environnement(liste, selection):
+    """Liste ce qui manque pour les étapes choisies (vide si tout est prêt)."""
+    manques = []
+    for etape in liste:
+        if etape["num"] not in selection:
+            continue
+        for module in MODULES_REQUIS.get(etape["num"], []):
+            if importlib.util.find_spec(module) is None:
+                manques.append("module Python « %s » (étape %d)" % (module, etape["num"]))
+        if "cmd" in etape and etape["cmd"] is None:
+            manques.append("commande « semgrep » (étape %d)" % etape["num"])
+    return manques
+
+
+# --------------------------------------------------------------------------
 # La chaîne complète
 # --------------------------------------------------------------------------
-def lancer_chaine():
-    """Exécute les étapes dans l'ordre. Retourne (code, bilan)."""
+def lancer_chaine(selection, keep_going=False, strict=False):
+    """Exécute les étapes choisies dans l'ordre. Retourne (code, bilan)."""
     print("SecureGate : chaîne de contrôles\n")
     liste = etapes()
-    bilan = {"bloquante": None, "etapes": [
-        {"num": e["num"], "nom": e["nom"], "statut": "non_execute", "code": 0,
-         "duree_s": 0.0, "constats": [], "detail": ""} for e in liste]}
+    if strict:
+        appliquer_strict(liste)
+    bilan = {
+        "verdict": "AUTORISEE", "echecs": [],
+        "options": {"keep_going": keep_going, "strict": strict, "stages": selection},
+        "etapes": [{"num": e["num"], "nom": e["nom"], "statut": "non_execute", "code": 0,
+                    "duree_s": 0.0, "constats": [], "detail": ""} for e in liste]}
+
+    manques = verifier_environnement(liste, selection)
+    if manques:
+        bilan["verdict"] = "ENVIRONNEMENT"
+        print("ENVIRONNEMENT INCOMPLET : aucune étape n'a été exécutée")
+        for manque in manques:
+            print("  Manquant       : %s" % manque)
+        print("  Correctif      : lancez « make setup »")
+        print("  Code de retour : 2")
+        return 2, bilan
+
+    codes = []
     for index, etape in enumerate(liste):
+        if etape["num"] not in selection:
+            continue
         debut = time.perf_counter()
         resultat = executer(etape)
         duree = time.perf_counter() - debut
@@ -321,27 +419,46 @@ def lancer_chaine():
             continue
         code = 2 if resultat["statut"] == "env" else etape["code"]
         enreg["code"] = code
-        bilan["bloquante"] = "%d/%d %s" % (etape["num"], NB_ETAPES, etape["nom"])
+        codes.append(code)
+        bilan["echecs"].append("%d/%d %s" % (etape["num"], NB_ETAPES, etape["nom"]))
         print("%s %s" % (titre, "ENVIRONNEMENT" if code == 2 else "ÉCHEC (code %d)" % code))
         afficher_constats(resultat)
-        suivantes = ["%d (%s)" % (e["num"], e["nom"]) for e in liste[index + 1:]]
-        print("LIVRAISON BLOQUÉE")
-        print("  Étape bloquante      : %d/%d, %s" % (etape["num"], NB_ETAPES, etape["nom"]))
-        print("  Étapes non exécutées : %s" % (", ".join(suivantes) if suivantes else "aucune"))
-        print("  Code de retour       : %d" % code)
-        return code, bilan
-    print("\nLIVRAISON AUTORISÉE")
-    return 0, bilan
+        if not keep_going:
+            break
+
+    if not codes:
+        if len(selection) == NB_ETAPES:
+            print("\nLIVRAISON AUTORISÉE")
+        else:
+            bilan["verdict"] = "PARTIEL"
+            print("\nCONTRÔLE PARTIEL RÉUSSI : étapes %s" % ", ".join(str(n) for n in selection))
+            print("  La livraison n'est pas autorisée tant que les %d étapes n'ont pas toutes réussi."
+                  % NB_ETAPES)
+        return 0, bilan
+
+    bilan["verdict"] = "BLOQUEE"
+    code = codes[0]
+    non_executees = ["%d (%s)" % (e["num"], e["nom"]) for e in bilan["etapes"]
+                     if e["statut"] == "non_execute"]
+    print("LIVRAISON BLOQUÉE")
+    if keep_going:
+        print("  Étapes en échec      : %s" % " ; ".join(bilan["echecs"]))
+    else:
+        print("  Étape bloquante      : %s" % bilan["echecs"][0])
+    print("  Étapes non exécutées : %s" % (", ".join(non_executees) if non_executees else "aucune"))
+    print("  Code de retour       : %d%s" % (code, " (premier échec)" if len(codes) > 1 else ""))
+    return code, bilan
 
 
-def main():
+def main(argv=None):
+    args = lire_arguments(sys.argv[1:] if argv is None else argv)
     debut = datetime.now()
     dossier = creer_dossier(debut)
     console = io.StringIO()
     ecran = sys.stdout
     sys.stdout = Tee(ecran, console)
     try:
-        code, bilan = lancer_chaine()
+        code, bilan = lancer_chaine(args.selection, args.keep_going, args.strict)
     finally:
         sys.stdout = ecran
     (dossier / "console.log").write_text(console.getvalue(), encoding="utf-8")
