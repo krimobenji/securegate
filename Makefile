@@ -60,3 +60,7 @@ install: ## Installation en une commande (venv, dependances, hooks)
 
 doctor: ## Diagnostic de l environnement
 	python3 scripts/doctor.py
+
+.PHONY: demo
+demo: ## Demonstration automatique (commits et pushs refuses puis acceptes)
+	python3 scripts/demo.py $(ARGS)
