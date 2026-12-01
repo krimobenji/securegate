@@ -45,3 +45,11 @@ fix-all: ## Remet le code sain (corrige tous les défauts)
 .PHONY: pipeline
 pipeline: ## Chaine DevSecOps complete (ARGS="--keep-going")
 	python3 pipeline/devsecops.py $(ARGS)
+
+.PHONY: hooks unhooks
+hooks: ## Active les hooks Git SecureGate
+	sh scripts/install_hooks.sh
+
+unhooks: ## Desactive les hooks Git SecureGate
+	git config --unset core.hooksPath
+	@echo "Hooks desactives."
