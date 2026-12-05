@@ -1,0 +1,21 @@
+ Container securegate-securegate-run-0b881e8ffd31 Creating 
+ Container securegate-securegate-run-0b881e8ffd31 Created 
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. OK (2.9 s)
+[2/5] Démarrage de l'application ..... OK (0.2 s)
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. ÉCHEC (code 30)
+
+      Fichier   : app/repository.py (ligne 46)
+      Règle     : B608, Possible SQL injection vector through string-based query construction.
+      Gravité   : Medium
+      Correctif : Utiliser une requête paramétrée : mettre des « ? » dans la requête et passer les valeurs à part.
+
+LIVRAISON BLOQUÉE
+  Étape bloquante      : 4/5 Analyse Bandit
+  Étapes non exécutées : 5 (Règles Semgrep)
+  Code de retour       : 30
+Traces : rapports/2026-12-05_152946/
+
+code de retour conteneur : 30

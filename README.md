@@ -109,3 +109,5 @@ Limite connue : `git commit --no-verify` contourne les hooks locaux (le contrôl
 - `make docker-up` : lance l'application dans un conteneur (http://127.0.0.1:5000), `make docker-down` pour l'arrêter.
 - `make docker-pipeline` : lance toute la chaîne SecureGate dans un conteneur, sans rien installer (seul Docker est requis).
   Pour lire le code de retour précis (10, 20, 30...) : `docker compose run --rm securegate; echo $?`
+
+Recette du Sprint 5 : voir `docs/recette_sprint5.md`.

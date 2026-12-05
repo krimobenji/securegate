@@ -1,0 +1,34 @@
+SecureGate : contrôle avant commit (étapes 3 à 5)
+SecureGate : chaîne de contrôles
+
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.1 s)
+[5/5] Règles Semgrep ................. OK (2.2 s)
+
+CONTRÔLE PARTIEL RÉUSSI : étapes 3, 4, 5
+  La livraison n'est pas autorisée tant que les 5 étapes n'ont pas toutes réussi.
+Traces : rapports/2026-12-05_151958/
+
+SecureGate : commit autorisé.
+[sprint5 e4668da] test RT-05
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+code de retour git commit : 0
+SecureGate : chaîne complète avant push (étapes 1 à 5)
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. ÉCHEC (code 10)
+
+      Fichier   : tests/test_api.py
+      Règle     : test_inscription_nom_deja_pris, assert 200 == 409
+      Correctif : Corriger le code testé (ou le test), puis relancer « make test ».
+
+LIVRAISON BLOQUÉE
+  Étape bloquante      : 1/5 Tests fonctionnels
+  Étapes non exécutées : 2 (Démarrage de l'application), 3 (Détection de secrets), 4 (Analyse Bandit), 5 (Règles Semgrep)
+  Code de retour       : 10
+Traces : rapports/2026-12-05_152023/
+
+PUSH REFUSÉ par SecureGate (code 10) : rien n'a été envoyé sur GitHub.
+Corrigez le problème indiqué ci-dessus, puis refaites git push.
+error: failed to push some refs to 'https://github.com/krimobenji/securegate'
+code de retour git push : 1
