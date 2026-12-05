@@ -75,3 +75,7 @@ docker-up: ## Lance lapplication dans Docker (http://127.0.0.1:5000)
 
 docker-down: ## Arrete lapplication Docker
 	docker compose down
+
+.PHONY: journal
+journal: ## Affiche les derniers controles enregistres
+	python3 pipeline/journal.py lister $(ARGS)

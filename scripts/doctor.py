@@ -79,7 +79,7 @@ def verifier_hooks():
     if code != 0 or chemin != "hooks":
         return ("ERREUR", "Hooks Git non activés : les commits et pushs ne sont pas contrôlés",
                 "Lancez : sh scripts/install_hooks.sh")
-    manquants = [nom for nom in ("pre-commit", "pre-push")
+    manquants = [nom for nom in ("pre-commit", "pre-push", "post-commit")
                  if not os.access(RACINE / "hooks" / nom, os.X_OK)]
     if manquants:
         return ("ERREUR", "Hooks absents ou non exécutables : " + ", ".join(manquants),

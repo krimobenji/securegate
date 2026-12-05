@@ -5,7 +5,7 @@ cd "$RACINE" || exit 1
 if [ -x "$RACINE/.venv/bin/python" ]; then PY="$RACINE/.venv/bin/python"; else PY=python3; fi
 
 echo "SecureGate : contrôle avant commit (étapes 3 à 5)"
-"$PY" pipeline/devsecops.py --stages 3-5
+"$PY" pipeline/devsecops.py --stages 3-5 --source pre-commit
 CODE=$?
 if [ "$CODE" -ne 0 ]; then
     echo ""

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """SecureGate : orchestrateur de la chaîne de contrôles (arrêt au premier échec)."""
 import json
+import os
 import re
 import shutil
 import socket
@@ -11,6 +12,11 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+try:
+    from pipeline import journal
+except ImportError:  # lancé comme script : le dossier pipeline/ est dans le chemin
+    import journal
 
 RACINE = Path(__file__).resolve().parent.parent
 PY = sys.executable
@@ -349,7 +355,11 @@ def lire_arguments(argv):
                            help="Bandit signale aussi les alertes de gravité faible")
     analyseur.add_argument("--stages", metavar="LISTE",
                            help="n'exécuter que ces étapes, par exemple 1,3 ou 3-5")
+    analyseur.add_argument("--source", default=os.environ.get("SECUREGATE_SOURCE", "manuel"),
+                           help="origine du contrôle : " + ", ".join(journal.SOURCES))
     args = analyseur.parse_args(argv)
+    if args.source not in journal.SOURCES:
+        analyseur.error("--source : valeurs possibles : " + ", ".join(journal.SOURCES))
     try:
         args.selection = lire_selection(args.stages)
     except ValueError as erreur:
@@ -465,6 +475,12 @@ def main(argv=None):
     ecrire_rapport(dossier, debut, bilan, code)
     ecrire_junit(dossier, bilan)
     ajouter_historique(dossier, debut, bilan, code)
+    try:
+        evenement = journal.construire_evenement(args.source, RACINE, debut, code, bilan,
+                                                 chemin_relatif(dossier))
+        journal.enregistrer(DOSSIER_RAPPORTS / "securegate.db", evenement)
+    except Exception as erreur:  # le journal ne doit jamais changer le verdict de la chaîne
+        print("ATTENTION : événement non enregistré dans le journal (%s)" % erreur)
     print("Traces : %s/" % chemin_relatif(dossier))
     return code
 

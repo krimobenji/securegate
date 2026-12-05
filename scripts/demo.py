@@ -67,7 +67,7 @@ class Demo:
                 tar.extractall(self.projet, filter="data")
             except TypeError:
                 tar.extractall(self.projet)
-        for nom in ("pre-commit", "pre-push"):
+        for nom in ("pre-commit", "pre-push", "post-commit"):
             os.chmod(self.projet / "hooks" / nom, 0o755)
         os.symlink(RACINE / ".venv", self.projet / ".venv")
         self.git("init", "-q")

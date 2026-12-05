@@ -5,7 +5,7 @@ cd "$RACINE" || exit 1
 if [ -x "$RACINE/.venv/bin/python" ]; then PY="$RACINE/.venv/bin/python"; else PY=python3; fi
 
 echo "SecureGate : chaîne complète avant push (étapes 1 à 5)"
-"$PY" pipeline/devsecops.py
+"$PY" pipeline/devsecops.py --source pre-push
 CODE=$?
 if [ "$CODE" -ne 0 ]; then
     echo ""
