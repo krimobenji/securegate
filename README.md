@@ -111,3 +111,14 @@ Limite connue : `git commit --no-verify` contourne les hooks locaux (le contrôl
   Pour lire le code de retour précis (10, 20, 30...) : `docker compose run --rm securegate; echo $?`
 
 Recette du Sprint 5 : voir `docs/recette_sprint5.md`.
+
+## Journal des contrôles
+
+Chaque contrôle (commit, push, lancement manuel) est enregistré dans `rapports/securegate.db` :
+origine, projet, branche, auteur, commit, verdict, code, étape bloquante et détail des problèmes.
+
+- `make journal` affiche les derniers événements (`make journal ARGS="-n 50"` pour plus).
+- Le hook `post-commit` relie chaque commit à son contrôle. Un commit créé avec `git commit --no-verify`
+  est enregistré en `NON_CONTROLE` : le contournement est visible.
+- Limite : un `git push --no-verify` n'est pas détectable en local (le contrôle côté serveur le rattrapera).
+- Le journal n'est pas versionné (dossier `rapports/`).
