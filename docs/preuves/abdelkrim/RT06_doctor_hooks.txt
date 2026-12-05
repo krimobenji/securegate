@@ -1,0 +1,29 @@
+SecureGate doctor : diagnostic de l'environnement
+
+[OK]         Python 3.14.4
+[OK]         git version 2.53.0, dépôt détecté
+[OK]         Environnement virtuel .venv présent
+[OK]         Modules : flask, pytest, pytest-cov, bandit
+[OK]         Semgrep 1.186.0
+[ERREUR]     Hooks Git non activés : les commits et pushs ne sont pas contrôlés
+             Correctif : Lancez : sh scripts/install_hooks.sh
+[ATTENTION]  Docker introuvable (facultatif, utile pour la démonstration)
+             Correctif : Installez Docker Desktop et activez l'intégration WSL.
+
+Résultat : 5 OK, 1 attention, 1 erreur
+ENVIRONNEMENT INCOMPLET
+code de retour doctor : 2
+SecureGate doctor : diagnostic de l'environnement
+
+[OK]         Python 3.14.4
+[OK]         git version 2.53.0, dépôt détecté
+[OK]         Environnement virtuel .venv présent
+[OK]         Modules : flask, pytest, pytest-cov, bandit
+[OK]         Semgrep 1.186.0
+[OK]         Hooks Git actifs (pre-commit, pre-push)
+[ATTENTION]  Docker introuvable (facultatif, utile pour la démonstration)
+             Correctif : Installez Docker Desktop et activez l'intégration WSL.
+
+Résultat : 6 OK, 1 attention, 0 erreur
+ENVIRONNEMENT PRÊT
+code de retour doctor : 0

@@ -90,3 +90,24 @@ Chaque exécution laisse ses traces dans `rapports/AAAA-MM-JJ_HHMMSS/` (console.
 et une ligne dans `rapports/historique.log`. Ce dossier n'est pas versionné.
 
 Recette : voir `docs/recette_sprint4.md`.
+
+## Installation en deux étapes (Sprint 5)
+
+1. **Installer** : `sh scripts/install.sh`
+   Crée l'environnement virtuel `.venv`, installe les dépendances, active les hooks Git et lance le diagnostic.
+2. **Utiliser** : `make pipeline`
+
+Ensuite, chaque `git commit` (contrôle rapide : secrets, Bandit, Semgrep) et chaque `git push`
+(chaîne complète) est contrôlé automatiquement : si la livraison n'est pas autorisée, l'opération est refusée.
+
+Un problème ? `make doctor` diagnostique l'environnement et indique le correctif.
+Les hooks peuvent être désactivés avec `make unhooks` et réactivés avec `make hooks`.
+Limite connue : `git commit --no-verify` contourne les hooks locaux (le contrôle côté serveur est prévu au Sprint 6).
+
+## Docker
+
+- `make docker-up` : lance l'application dans un conteneur (http://127.0.0.1:5000), `make docker-down` pour l'arrêter.
+- `make docker-pipeline` : lance toute la chaîne SecureGate dans un conteneur, sans rien installer (seul Docker est requis).
+  Pour lire le code de retour précis (10, 20, 30...) : `docker compose run --rm securegate; echo $?`
+
+Recette du Sprint 5 : voir `docs/recette_sprint5.md`.

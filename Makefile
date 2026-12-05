@@ -45,3 +45,33 @@ fix-all: ## Remet le code sain (corrige tous les défauts)
 .PHONY: pipeline
 pipeline: ## Chaine DevSecOps complete (ARGS="--keep-going")
 	python3 pipeline/devsecops.py $(ARGS)
+
+.PHONY: hooks unhooks
+hooks: ## Active les hooks Git SecureGate
+	sh scripts/install_hooks.sh
+
+unhooks: ## Desactive les hooks Git SecureGate
+	git config --unset core.hooksPath
+	@echo "Hooks desactives."
+
+.PHONY: install doctor
+install: ## Installation en une commande (venv, dependances, hooks)
+	sh scripts/install.sh
+
+doctor: ## Diagnostic de l environnement
+	python3 scripts/doctor.py
+
+.PHONY: demo
+demo: ## Demonstration automatique (commits et pushs refuses puis acceptes)
+	python3 scripts/demo.py $(ARGS)
+
+.PHONY: docker-pipeline docker-up docker-down
+docker-pipeline: ## Chaine SecureGate dans un conteneur (rien a installer)
+	docker compose build securegate
+	docker compose run --rm securegate
+
+docker-up: ## Lance lapplication dans Docker (http://127.0.0.1:5000)
+	docker compose up -d --build app
+
+docker-down: ## Arrete lapplication Docker
+	docker compose down

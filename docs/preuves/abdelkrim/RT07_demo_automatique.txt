@@ -1,0 +1,249 @@
+python3 scripts/demo.py 
+SecureGate : démonstration (environ 1 minute, dans un dossier temporaire)
+Votre dépôt n'est pas modifié. La démo utilise la dernière version commitée du projet.
+
+========================================================================
+SCÈNE 1/4 : un commit sain
+Le développeur modifie un fichier sans rien de dangereux : SecureGate laisse passer.
+========================================================================
+
+(le développeur modifie NOTES.md : première note)
+
+$ git add -A
+
+$ git commit -q -m 'docs: première note'
+SecureGate : contrôle avant commit (étapes 3 à 5)
+SecureGate : chaîne de contrôles
+
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.2 s)
+[5/5] Règles Semgrep ................. OK (2.9 s)
+
+CONTRÔLE PARTIEL RÉUSSI : étapes 3, 4, 5
+  La livraison n'est pas autorisée tant que les 5 étapes n'ont pas toutes réussi.
+Traces : rapports/2026-12-05_152226/
+
+SecureGate : commit autorisé.
+
+>>> commit sain : attendu autorisé, obtenu autorisé : CONFORME
+
+========================================================================
+SCÈNE 2/4 : un secret écrit dans le code
+Un mot de passe est copié dans la configuration : le commit doit être refusé.
+========================================================================
+
+(le développeur modifie NOTES.md : nouvelle fonctionnalité (secret))
+
+$ python3 scripts/defect.py inject secret
+Défaut « secret » : injecté.
+
+$ git add -A
+
+$ git commit -q -m 'feat: nouvelle fonctionnalité'
+SecureGate : contrôle avant commit (étapes 3 à 5)
+SecureGate : chaîne de contrôles
+
+[3/5] Détection de secrets ........... ÉCHEC (code 20)
+
+      Fichier   : app/config.py (ligne 5)
+      Règle     : mot-de-passe-en-clair, secret écrit en clair dans le code
+      Correctif : Lire la valeur dans une variable d'environnement (os.environ).
+
+LIVRAISON BLOQUÉE
+  Étape bloquante      : 3/5 Détection de secrets
+  Étapes non exécutées : 1 (Tests fonctionnels), 2 (Démarrage de l'application), 4 (Analyse Bandit), 5 (Règles Semgrep)
+  Code de retour       : 20
+Traces : rapports/2026-12-05_152230/
+
+COMMIT REFUSÉ par SecureGate (code 20).
+Corrigez le problème indiqué ci-dessus, puis refaites git add et git commit.
+
+>>> commit avec un secret : attendu refusé, obtenu refusé (code 1) : CONFORME
+
+--- Le développeur lit le message, corrige le problème, puis recommence ---
+
+$ python3 scripts/defect.py fix secret
+Défaut « secret » : corrigé.
+
+$ git add -A
+
+$ git commit -q -m 'feat: nouvelle fonctionnalité'
+SecureGate : contrôle avant commit (étapes 3 à 5)
+SecureGate : chaîne de contrôles
+
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.1 s)
+[5/5] Règles Semgrep ................. OK (2.0 s)
+
+CONTRÔLE PARTIEL RÉUSSI : étapes 3, 4, 5
+  La livraison n'est pas autorisée tant que les 5 étapes n'ont pas toutes réussi.
+Traces : rapports/2026-12-05_152230_2/
+
+SecureGate : commit autorisé.
+
+>>> commit après correction : attendu autorisé, obtenu autorisé : CONFORME
+
+========================================================================
+SCÈNE 3/4 : une faille d'injection SQL
+Une requête SQL est construite par concaténation : Bandit et Semgrep la détectent.
+========================================================================
+
+(le développeur modifie NOTES.md : nouvelle fonctionnalité (sqli))
+
+$ python3 scripts/defect.py inject sqli
+Défaut « sqli » : injecté.
+
+$ git add -A
+
+$ git commit -q -m 'feat: nouvelle fonctionnalité'
+SecureGate : contrôle avant commit (étapes 3 à 5)
+SecureGate : chaîne de contrôles
+
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. ÉCHEC (code 30)
+
+      Fichier   : app/repository.py (ligne 46)
+      Règle     : B608, Possible SQL injection vector through string-based query construction.
+      Gravité   : Medium
+      Correctif : Utiliser une requête paramétrée : mettre des « ? » dans la requête et passer les valeurs à part.
+
+LIVRAISON BLOQUÉE
+  Étape bloquante      : 4/5 Analyse Bandit
+  Étapes non exécutées : 1 (Tests fonctionnels), 2 (Démarrage de l'application), 5 (Règles Semgrep)
+  Code de retour       : 30
+Traces : rapports/2026-12-05_152232/
+
+COMMIT REFUSÉ par SecureGate (code 30).
+Corrigez le problème indiqué ci-dessus, puis refaites git add et git commit.
+
+>>> commit avec une faille SQL : attendu refusé, obtenu refusé (code 1) : CONFORME
+
+--- Le développeur lit le message, corrige le problème, puis recommence ---
+
+$ python3 scripts/defect.py fix sqli
+Défaut « sqli » : corrigé.
+
+$ git add -A
+
+$ git commit -q -m 'feat: nouvelle fonctionnalité'
+SecureGate : contrôle avant commit (étapes 3 à 5)
+SecureGate : chaîne de contrôles
+
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.1 s)
+[5/5] Règles Semgrep ................. OK (2.1 s)
+
+CONTRÔLE PARTIEL RÉUSSI : étapes 3, 4, 5
+  La livraison n'est pas autorisée tant que les 5 étapes n'ont pas toutes réussi.
+Traces : rapports/2026-12-05_152232_2/
+
+SecureGate : commit autorisé.
+
+>>> commit après correction : attendu autorisé, obtenu autorisé : CONFORME
+
+========================================================================
+SCÈNE 4/4 : un test qui échoue : le commit passe, le push est bloqué
+Le contrôle rapide du commit ne lance pas les tests. La chaîne complète du push, si.
+========================================================================
+
+(le développeur modifie NOTES.md : fonctionnalité avec une erreur)
+
+$ python3 scripts/defect.py inject bug
+Défaut « bug » : injecté.
+
+$ git add -A
+
+$ git commit -q -m 'feat: fonctionnalité'
+SecureGate : contrôle avant commit (étapes 3 à 5)
+SecureGate : chaîne de contrôles
+
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.2 s)
+[5/5] Règles Semgrep ................. OK (2.1 s)
+
+CONTRÔLE PARTIEL RÉUSSI : étapes 3, 4, 5
+  La livraison n'est pas autorisée tant que les 5 étapes n'ont pas toutes réussi.
+Traces : rapports/2026-12-05_152235/
+
+SecureGate : commit autorisé.
+
+>>> commit avec un bug de test : attendu autorisé, obtenu autorisé : CONFORME
+
+$ git push -q
+SecureGate : chaîne complète avant push (étapes 1 à 5)
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. ÉCHEC (code 10)
+
+      Fichier   : tests/test_api.py
+      Règle     : test_inscription_nom_deja_pris, assert 200 == 409
+      Correctif : Corriger le code testé (ou le test), puis relancer « make test ».
+
+LIVRAISON BLOQUÉE
+  Étape bloquante      : 1/5 Tests fonctionnels
+  Étapes non exécutées : 2 (Démarrage de l'application), 3 (Détection de secrets), 4 (Analyse Bandit), 5 (Règles Semgrep)
+  Code de retour       : 10
+Traces : rapports/2026-12-05_152237/
+
+PUSH REFUSÉ par SecureGate (code 10) : rien n'a été envoyé sur GitHub.
+Corrigez le problème indiqué ci-dessus, puis refaites git push.
+error: failed to push some refs to '/tmp/securegate-demo-8j4w1php/depot.git'
+
+>>> push avec un bug de test : attendu refusé, obtenu refusé (code 1) : CONFORME
+
+--- Le développeur corrige le bug, puis recommence ---
+
+$ python3 scripts/defect.py fix bug
+Défaut « bug » : corrigé.
+
+$ git add -A
+
+$ git commit -q -m 'fix: correction du bug'
+SecureGate : contrôle avant commit (étapes 3 à 5)
+SecureGate : chaîne de contrôles
+
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.1 s)
+[5/5] Règles Semgrep ................. OK (2.0 s)
+
+CONTRÔLE PARTIEL RÉUSSI : étapes 3, 4, 5
+  La livraison n'est pas autorisée tant que les 5 étapes n'ont pas toutes réussi.
+Traces : rapports/2026-12-05_152239/
+
+SecureGate : commit autorisé.
+
+>>> commit de la correction : attendu autorisé, obtenu autorisé : CONFORME
+
+$ git push -q
+SecureGate : chaîne complète avant push (étapes 1 à 5)
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. OK (1.7 s)
+[2/5] Démarrage de l'application ..... OK (0.2 s)
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.1 s)
+[5/5] Règles Semgrep ................. OK (2.0 s)
+
+LIVRAISON AUTORISÉE
+Traces : rapports/2026-12-05_152241/
+
+SecureGate : push autorisé.
+
+>>> push après correction : attendu autorisé, obtenu autorisé : CONFORME
+
+========================================================================
+BILAN DE LA DÉMONSTRATION
+========================================================================
+  [OK] commit sain                        attendu : autorisé  obtenu : autorisé
+  [OK] commit avec un secret              attendu : refusé    obtenu : refusé (code 1)
+  [OK] commit après correction            attendu : autorisé  obtenu : autorisé
+  [OK] commit avec une faille SQL         attendu : refusé    obtenu : refusé (code 1)
+  [OK] commit après correction            attendu : autorisé  obtenu : autorisé
+  [OK] commit avec un bug de test         attendu : autorisé  obtenu : autorisé
+  [OK] push avec un bug de test           attendu : refusé    obtenu : refusé (code 1)
+  [OK] commit de la correction            attendu : autorisé  obtenu : autorisé
+  [OK] push après correction              attendu : autorisé  obtenu : autorisé
+
+9/9 résultats conformes.
+DÉMONSTRATION RÉUSSIE : SecureGate a bloqué chaque opération dangereuse.
+code de retour make demo : 0
