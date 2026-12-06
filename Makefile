@@ -67,8 +67,7 @@ demo: ## Demonstration automatique (commits et pushs refuses puis acceptes)
 
 .PHONY: docker-pipeline docker-up docker-down
 docker-pipeline: ## Chaine SecureGate dans un conteneur (rien a installer)
-	docker compose build securegate
-	docker compose run --rm securegate
+	python3 scripts/docker_pipeline.py
 
 docker-up: ## Lance lapplication dans Docker (http://127.0.0.1:5000)
 	docker compose up -d --build app
@@ -79,3 +78,7 @@ docker-down: ## Arrete lapplication Docker
 .PHONY: journal
 journal: ## Affiche les derniers controles enregistres
 	python3 pipeline/journal.py lister $(ARGS)
+
+.PHONY: dashboard
+dashboard: ## Tableau de bord web (http://127.0.0.1:8080)
+	python3 -m dashboard

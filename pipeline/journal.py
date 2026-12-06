@@ -12,6 +12,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 BASE_PAR_DEFAUT = RACINE / "rapports" / "securegate.db"
 SOURCES = ("manuel", "pre-commit", "pre-push", "docker", "demo")
+MARQUEUR = "##SECUREGATE-EVENT## "  # ligne émise par le conteneur, lue par scripts/docker_pipeline.py
 FENETRE_LIAISON = timedelta(minutes=30)
 DETAIL_MAX = 1500
 FICHIERS_MAX = 200

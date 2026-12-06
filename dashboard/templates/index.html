@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if rafraichir %}<meta http-equiv="refresh" content="{{ delai }}">{% endif %}
+  <title>SecureGate · Tableau de bord</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="entete">
+  <div>
+    <h1>SecureGate</h1>
+    <p class="sous-titre">Tableau de bord des contrôles : commits, pushs et conteneurs Docker</p>
+  </div>
+  <p class="actualisation">
+    Mis à jour à {{ heure }} ·
+    {% if rafraichir %}actualisation toutes les {{ delai }} s · <a href="{{ lien_pause }}">Mettre en pause</a>
+    {% else %}en pause · <a href="{{ lien_reprise }}">Reprendre</a>{% endif %}
+  </p>
+</header>
+
+<main>
+  <section class="cartes" aria-label="Chiffres clés">
+    <div class="carte"><span class="valeur">{{ stats.total }}</span><span class="legende">Contrôles enregistrés</span></div>
+    <div class="carte ok"><span class="valeur">{{ stats.acceptes }}</span><span class="legende">Acceptés</span></div>
+    <div class="carte ko"><span class="valeur">{{ stats.refuses }}</span><span class="legende">Refusés</span></div>
+    <div class="carte warn"><span class="valeur">{{ stats.sans_controle }}</span><span class="legende">Sans contrôle (contournés)</span></div>
+    <div class="carte"><span class="valeur">{{ stats.taux_refus }} %</span><span class="legende">Taux de refus</span></div>
+  </section>
+
+  <section class="panneau" aria-label="Répartition par origine">
+    <h2>Répartition par origine</h2>
+    {% if stats.par_origine %}
+    <ul class="barres">
+      {% for b in stats.par_origine %}
+      <li>
+        <span class="nom">{{ b.origine }}</span>
+        <svg class="barre" viewBox="0 0 100 6" preserveAspectRatio="none" role="img"
+             aria-label="{{ b.origine }} : {{ b.accepte }} acceptés, {{ b.refuse }} refusés, {{ b.sans_controle }} sans contrôle">
+          {% for s in b.segments %}{% if s.largeur > 0 %}<rect class="{{ s.classe }}" x="{{ s.x }}" y="0" width="{{ s.largeur }}" height="6"/>{% endif %}{% endfor %}
+        </svg>
+        <span class="chiffres">{{ b.total }} <small>({{ b.accepte }} acceptés · {{ b.refuse }} refusés · {{ b.sans_controle }} sans contrôle)</small></span>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="legende-barres"><span class="pastille ok"></span> Accepté <span class="pastille ko"></span> Refusé <span class="pastille warn"></span> Sans contrôle</p>
+    {% else %}<p class="vide">Aucune donnée pour ces filtres.</p>{% endif %}
+  </section>
+
+  <section class="panneau" aria-label="Événements">
+    <h2>Derniers événements</h2>
+    <form method="get" class="filtres">
+      <label>Origine
+        <select name="origine"><option value="">Toutes</option>
+          {% for cle, libelle in origines.items() %}<option value="{{ cle }}" {% if filtres.origine == cle %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label>Résultat
+        <select name="verdict"><option value="">Tous</option>
+          {% for cle, libelle in categories.items() %}<option value="{{ cle }}" {% if filtres.verdict == cle %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label>Projet
+        <select name="projet"><option value="">Tous</option>
+          {% for p in projets %}<option value="{{ p }}" {% if filtres.projet == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select></label>
+      <label>Afficher
+        <select name="n">{% for v in (25, 50, 100, 200) %}<option value="{{ v }}" {% if filtres.n == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+      <button type="submit">Filtrer</button>
+      <a class="reinit" href="{{ url_for('accueil') }}">Réinitialiser</a>
+    </form>
+
+    {% if lignes %}
+    <div class="defilement">
+    <table>
+      <thead><tr><th>N°</th><th>Date</th><th>Origine</th><th>Projet · branche</th><th>Auteur</th><th>Commit</th><th>Résultat</th><th>Code</th><th>Problème détecté</th></tr></thead>
+      <tbody>
+      {% for l in lignes %}
+        <tr>
+          <td class="num">{{ l.id }}</td>
+          <td class="date">{{ l.date }}</td>
+          <td><span class="origine">{{ l.origine }}</span></td>
+          <td>{{ l.projet }}{% if l.branche %} · <span class="branche">{{ l.branche }}</span>{% endif %}</td>
+          <td>{{ l.auteur }}</td>
+          <td>{% if l.commit %}<code>{{ l.commit }}</code> {% endif %}{{ l.message }}</td>
+          <td><span class="badge {{ l.classe }}">{{ l.verdict }}</span></td>
+          <td class="num">{{ l.code }}</td>
+          <td class="probleme">{{ l.probleme }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="vide">Aucun contrôle ne correspond à ces filtres. Faites un commit ou lancez <code>make pipeline</code> : il apparaîtra ici.</p>{% endif %}
+  </section>
+</main>
+
+<footer class="pied">Données locales (rapports/securegate.db) · serveur accessible uniquement depuis cet ordinateur</footer>
+</body>
+</html>

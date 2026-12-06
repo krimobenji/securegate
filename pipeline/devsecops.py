@@ -475,12 +475,15 @@ def main(argv=None):
     ecrire_rapport(dossier, debut, bilan, code)
     ecrire_junit(dossier, bilan)
     ajouter_historique(dossier, debut, bilan, code)
+    evenement = None
     try:
         evenement = journal.construire_evenement(args.source, RACINE, debut, code, bilan,
                                                  chemin_relatif(dossier))
         journal.enregistrer(DOSSIER_RAPPORTS / "securegate.db", evenement)
     except Exception as erreur:  # le journal ne doit jamais changer le verdict de la chaîne
         print("ATTENTION : événement non enregistré dans le journal (%s)" % erreur)
+    if evenement is not None and os.environ.get("SECUREGATE_EMIT_EVENT") == "1":
+        print(journal.MARQUEUR + json.dumps(evenement, ensure_ascii=False))
     print("Traces : %s/" % chemin_relatif(dossier))
     return code
 

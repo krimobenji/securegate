@@ -153,6 +153,18 @@ origine, projet, branche, auteur, commit, verdict, code, étape bloquante et dé
 - `make docker-pipeline` : lance toute la chaîne SecureGate dans un conteneur, sans rien installer (seul Docker est requis).
   Pour lire le code de retour précis (10, 20, 30...) : `docker compose run --rm securegate; echo $?`
 
+## Tableau de bord
+
+```bash
+make dashboard        # puis ouvrir http://127.0.0.1:8080
+```
+
+Page web locale (accessible uniquement depuis cet ordinateur) qui lit le journal `rapports/securegate.db` :
+chiffres clés (contrôles, acceptés, refusés, sans contrôle, taux de refus), répartition par origine
+(commit, push, Docker), liste filtrable des événements avec le problème détecté (fichier, ligne, règle).
+Les contrôles lancés par `make docker-pipeline` y apparaissent aussi (origine « Docker »).
+API JSON : `/api/stats` et `/api/evenements`.
+
 ## Limites connues
 
 - Les hooks sont locaux : `git commit --no-verify` les contourne (visible dans le journal), et un
