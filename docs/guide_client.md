@@ -35,6 +35,19 @@ securegate check
 `git commit` et `git push` sont contrôlés automatiquement. Si c'est refusé, le message indique le fichier, la ligne,
 la règle et comment corriger. Corrigez, puis recommencez.
 
+## Essayer d'abord sur les exemples
+
+Avant de brancher SecureGate sur votre vrai projet, copiez un exemple hors du dépôt SecureGate et contrôlez-le :
+
+```bash
+cp -r ~/securegate/examples/projet-defauts ~/essai && cd ~/essai
+git init && git add -A && git commit -q -m "essai" --no-verify
+securegate check            # BLOQUÉE : mot de passe en clair (code 20)
+```
+
+Supprimez la ligne `admin_password = ...` dans `src/annuaire/contacts.py`, relancez `securegate check` : le blocage
+suivant apparaît (injection SQL, code 30). Le projet `projet-sain` est autorisé du premier coup.
+
 ## Le fichier securegate.json
 
 ```json

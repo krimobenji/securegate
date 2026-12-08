@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "nom": "exemple-defauts",
+  "sources": ["src"],
+  "tests": {"commande": "{python} -m pytest -q", "couverture_min": null},
+  "demarrage": null
+}

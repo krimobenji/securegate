@@ -202,6 +202,17 @@ securegate check          # premier contrôle, sans commit
 Ensuite, chaque commit et chaque push de ce projet est contrôlé, et visible dans le tableau de bord.
 Guide complet : `docs/guide_client.md`.
 
+## Essayer SecureGate sur les projets d'exemple
+
+Le dossier `examples/` contient deux petits projets Python à essayer avant de brancher SecureGate sur un vrai projet :
+
+| Projet | Contenu | Résultat de `securegate check` |
+|---|---|---|
+| `examples/projet-sain` | tests verts, SQL paramétré, secret lu dans l'environnement | **AUTORISÉE** (code 0) |
+| `examples/projet-defauts` | mot de passe en clair + injection SQL (volontaires) | **BLOQUÉE** (code 20, puis 30 après correction du secret) |
+
+`make exemples` vérifie automatiquement ces deux comportements. Le guide pas à pas est dans `docs/guide_client.md`.
+
 ## Limites connues
 
 - Les hooks sont locaux : `git commit --no-verify` les contourne (visible dans le journal), et un

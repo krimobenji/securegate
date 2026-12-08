@@ -103,3 +103,7 @@ sync: ## Envoie maintenant les evenements en attente
 .PHONY: cli
 cli: ## Installe la commande securegate (utilisable dans tous les projets)
 	sh scripts/install_cli.sh
+
+.PHONY: exemples
+exemples: ## Controle les deux projets d'exemple (un sain, un avec des defauts)
+	python3 -m pytest -q tests/test_exemples.py
