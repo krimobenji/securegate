@@ -14,9 +14,10 @@ import urllib.request
 from pathlib import Path
 
 try:
-    from pipeline import journal
+    from pipeline import journal, synchro
 except ImportError:  # lancé comme script : le dossier pipeline/ est dans le chemin
     import journal
+    import synchro
 
 RACINE = Path(__file__).resolve().parent.parent
 PY = sys.executable
@@ -482,6 +483,12 @@ def main(argv=None):
         journal.enregistrer(DOSSIER_RAPPORTS / "securegate.db", evenement)
     except Exception as erreur:  # le journal ne doit jamais changer le verdict de la chaîne
         print("ATTENTION : événement non enregistré dans le journal (%s)" % erreur)
+    try:  # envoi au serveur central : une panne réseau ne change jamais le verdict
+        envoi = synchro.envoyer(DOSSIER_RAPPORTS / "securegate.db")
+        if envoi["etat"] in ("injoignable", "refuse", "erreur"):
+            print("Serveur central : %s" % envoi["message"])
+    except Exception:  # noqa: BLE001
+        pass
     if evenement is not None and os.environ.get("SECUREGATE_EMIT_EVENT") == "1":
         print(journal.MARQUEUR + json.dumps(evenement, ensure_ascii=False))
     print("Traces : %s/" % chemin_relatif(dossier))

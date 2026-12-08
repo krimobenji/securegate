@@ -177,6 +177,19 @@ Pages du tableau de bord :
 **Mode démonstration** : `make dashboard-demo` génère des données fictives dans `rapports/demo.db`
 (le vrai journal n'est jamais modifié) et affiche un bandeau « données fictives ». Utile pour la soutenance.
 
+## Mode équipe (plusieurs machines, plusieurs projets)
+
+Un **serveur central** reçoit les résultats de tous les postes ; chaque collaborateur a son **jeton**.
+
+```bash
+export SECUREGATE_MOT_DE_PASSE='...'; make serveur      # sur le poste serveur
+make jeton NOM="Sara K."                                 # un jeton par collaborateur
+make connecter URL=http://<serveur>:8080                 # sur chaque poste
+```
+
+Hors ligne, les contrôles ne sont jamais bloqués : les résultats sont envoyés plus tard. La page **Machines** signale
+les postes silencieux. Guide complet : `docs/guide_chef_de_projet.md`.
+
 ## Limites connues
 
 - Les hooks sont locaux : `git commit --no-verify` les contourne (visible dans le journal), et un

@@ -3,8 +3,10 @@
 import argparse
 import json
 import sqlite3
+import socket
 import subprocess
 import sys
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -12,6 +14,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 BASE_PAR_DEFAUT = RACINE / "rapports" / "securegate.db"
 SOURCES = ("manuel", "pre-commit", "pre-push", "docker", "demo")
+VERDICTS = ("AUTORISEE", "PARTIEL", "BLOQUEE", "ENVIRONNEMENT", "NON_CONTROLE")
 MARQUEUR = "##SECUREGATE-EVENT## "  # ligne émise par le conteneur, lue par scripts/docker_pipeline.py
 FENETRE_LIAISON = timedelta(minutes=30)
 DETAIL_MAX = 1500
@@ -35,9 +38,33 @@ CREATE TABLE IF NOT EXISTS evenements (
     options TEXT NOT NULL DEFAULT '{}',
     etapes TEXT NOT NULL DEFAULT '[]',
     trace TEXT,
-    detail TEXT
+    detail TEXT,
+    uid TEXT,
+    machine TEXT,
+    emetteur TEXT,
+    recu_le TEXT,
+    envoye INTEGER NOT NULL DEFAULT 1
 )
 """
+
+# Colonnes du mode multi-machines : un journal créé avant cette version est complété automatiquement.
+MIGRATIONS = {
+    "uid": "ALTER TABLE evenements ADD COLUMN uid TEXT",
+    "machine": "ALTER TABLE evenements ADD COLUMN machine TEXT",
+    "emetteur": "ALTER TABLE evenements ADD COLUMN emetteur TEXT",
+    "recu_le": "ALTER TABLE evenements ADD COLUMN recu_le TEXT",
+    "envoye": "ALTER TABLE evenements ADD COLUMN envoye INTEGER NOT NULL DEFAULT 1",
+}
+
+
+def migrer(base):
+    """Ajoute les colonnes manquantes. Les anciens événements ne sont pas envoyés au serveur (envoye = 1)."""
+    existantes = {ligne["name"] for ligne in base.execute("PRAGMA table_info(evenements)")}
+    for colonne, requete in MIGRATIONS.items():
+        if colonne not in existantes:
+            base.execute(requete)
+    base.execute("UPDATE evenements SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL")
+    base.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_evenements_uid ON evenements(uid)")
 
 
 @contextmanager
@@ -49,6 +76,7 @@ def connexion(chemin):
     try:
         base.row_factory = sqlite3.Row
         base.execute(SCHEMA)
+        migrer(base)
         with base:
             yield base
     finally:
@@ -115,18 +143,26 @@ def construire_evenement(source, racine, debut, code, bilan, trace):
 
 
 def enregistrer(chemin_base, evenement):
-    """Ajoute un événement au journal. Retourne son numéro."""
+    """Ajoute un événement au journal. Retourne son numéro.
+
+    Un événement neuf reçoit un identifiant unique (uid) et est marqué « à envoyer » au serveur central
+    (envoye = 0), sauf les événements de démonstration qui restent locaux.
+    """
+    a_envoyer = evenement.get("envoye", 1 if evenement["source"] == "demo" else 0)
     with connexion(chemin_base) as base:
         curseur = base.execute(
             "INSERT INTO evenements (date, source, projet, branche, auteur, commit_hash, message, fichiers,"
-            " verdict, code, etape_bloquante, duree_s, options, etapes, trace, detail)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " verdict, code, etape_bloquante, duree_s, options, etapes, trace, detail,"
+            " uid, machine, emetteur, recu_le, envoye)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (evenement["date"], evenement["source"], evenement["projet"], evenement["branche"],
              evenement["auteur"], evenement["commit_hash"], evenement["message"],
              json.dumps(evenement["fichiers"], ensure_ascii=False), evenement["verdict"], evenement["code"],
              evenement["etape_bloquante"], evenement["duree_s"],
              json.dumps(evenement["options"], ensure_ascii=False),
-             json.dumps(evenement["etapes"], ensure_ascii=False), evenement["trace"], evenement["detail"]))
+             json.dumps(evenement["etapes"], ensure_ascii=False), evenement["trace"], evenement["detail"],
+             evenement.get("uid") or uuid.uuid4().hex, evenement.get("machine") or socket.gethostname(),
+             evenement.get("emetteur"), evenement.get("recu_le"), a_envoyer))
         return curseur.lastrowid
 
 
@@ -147,7 +183,7 @@ def lier_commit(chemin_base, racine, maintenant_iso=None):
             " AND branche IS ? AND date >= ? ORDER BY id DESC LIMIT 1",
             (contexte["branche"], seuil)).fetchone()
         if ligne:
-            base.execute("UPDATE evenements SET commit_hash = ?, message = ? WHERE id = ?",
+            base.execute("UPDATE evenements SET commit_hash = ?, message = ?, envoye = 0 WHERE id = ?",
                          (contexte["commit"], contexte["message"], ligne["id"]))
             return ligne["id"]
     action = git_sortie(racine, "reflog", "-1", "--format=%gs") or ""
@@ -192,6 +228,14 @@ def main(argv=None):
     args = analyseur.parse_args(argv)
     if args.commande == "lier-commit":
         lier_commit(BASE_PAR_DEFAUT, RACINE)
+        try:  # envoi au serveur central (silencieux : un commit ne doit jamais échouer à cause du réseau)
+            try:
+                from pipeline import synchro
+            except ImportError:
+                import synchro
+            synchro.envoyer(BASE_PAR_DEFAUT)
+        except Exception:  # noqa: BLE001
+            pass
     else:
         afficher(lister(BASE_PAR_DEFAUT, args.n))
     return 0

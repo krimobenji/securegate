@@ -11,6 +11,7 @@
       <dt>Origine</dt><dd>{{ e.origine }}</dd>
       <dt>Projet · branche</dt><dd>{{ e.projet }}{% if e.branche %} · {{ e.branche }}{% endif %}</dd>
       <dt>Auteur</dt><dd>{{ e.auteur or "—" }}</dd>
+      {% if e.emetteur %}<dt>Reçu de</dt><dd>{{ e.emetteur }}{% if e.machine %} · machine {{ e.machine }}{% endif %}</dd>{% endif %}
       <dt>Commit</dt><dd>{% if e.commit %}<code>{{ e.commit }}</code> {{ e.message }}{% else %}— (commit pas encore créé ou contrôle manuel){% endif %}</dd>
       <dt>Code de retour</dt><dd>{{ e.code if e.code != "" else "—" }}</dd>
       <dt>Durée</dt><dd>{{ e.duree if e.duree is not none else "—" }} s</dd>

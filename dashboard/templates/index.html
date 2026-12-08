@@ -53,7 +53,7 @@
           <td class="date">{{ l.date }}</td>
           <td><span class="origine">{{ l.origine }}</span></td>
           <td>{{ l.projet }}{% if l.branche %} · <span class="branche">{{ l.branche }}</span>{% endif %}</td>
-          <td>{{ l.auteur }}</td>
+          <td>{{ l.auteur }}{% if l.emetteur and l.emetteur != l.auteur %}<br><small class="branche">via {{ l.emetteur }}</small>{% endif %}</td>
           <td>{% if l.commit %}<code>{{ l.commit }}</code> {% endif %}{{ l.message }}</td>
           <td><span class="badge {{ l.classe }}">{{ l.verdict }}</span></td>
           <td class="num">{{ l.code }}</td>

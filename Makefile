@@ -86,3 +86,16 @@ dashboard: ## Tableau de bord web (http://127.0.0.1:8080)
 .PHONY: dashboard-demo
 dashboard-demo: ## Tableau de bord avec donnees fictives (pour la demo)
 	python3 -m dashboard --demo
+
+.PHONY: serveur jeton connecter sync
+serveur: ## Serveur central de l equipe (export SECUREGATE_MOT_DE_PASSE avant)
+	python3 -m dashboard --serveur
+
+jeton: ## Cree un jeton pour une machine : make jeton NOM="Prenom Nom"
+	python3 -m dashboard jeton creer "$(NOM)"
+
+connecter: ## Relie ce poste au serveur : make connecter URL=http://IP:8080
+	python3 pipeline/synchro.py connecter --url "$(URL)"
+
+sync: ## Envoie maintenant les evenements en attente
+	python3 pipeline/synchro.py envoyer

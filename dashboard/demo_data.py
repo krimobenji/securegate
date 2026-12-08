@@ -55,7 +55,8 @@ def generer(chemin, jours=14, graine=42):
         if base.weekday() >= 5:
             continue
         for _ in range(random.randint(3, 8)):
-            auteur, projet = random.choice(DEVELOPPEURS), random.choice(list(PROJETS))
+            candidats = [d for d in DEVELOPPEURS if not (d == "Nadia E." and jour < 5)]  # Nadia : machine silencieuse
+            auteur, projet = random.choice(candidats), random.choice(list(PROJETS))
             branche, message = random.choice(PROJETS[projet]), random.choice(MESSAGES)
             moment = base + timedelta(minutes=random.randint(0, 540), seconds=random.randint(0, 59))
             if moment > maintenant:
@@ -93,7 +94,7 @@ def _evenement(moment, source, projet, branche, auteur, commit, message, verdict
     bloquantes = [e for e in etapes if e["statut"] == "echec"]
     return {"date": moment.isoformat(timespec="seconds"), "source": source, "projet": projet, "branche": branche,
             "auteur": auteur, "commit_hash": commit, "message": message, "fichiers": [],
-            "verdict": verdict, "code": code,
+            "verdict": verdict, "code": code, "emetteur": auteur, "machine": "PC-" + auteur.split()[0].upper(),
             "etape_bloquante": "%d/5 %s" % (bloquantes[0]["num"], bloquantes[0]["nom"]) if bloquantes else None,
             "duree_s": round(sum(e["duree_s"] for e in etapes), 2), "options": {"demo": True},
             "etapes": etapes, "trace": "(données fictives)", "detail": detail}

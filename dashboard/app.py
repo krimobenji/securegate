@@ -1,13 +1,16 @@
 """Tableau de bord SecureGate : page web locale qui lit le journal des contrôles."""
 import csv
+import hmac
 import io
 import json
+import os
 from collections import Counter
 from datetime import datetime, timedelta
 from itertools import cycle, islice
 
 from flask import Flask, Response, abort, jsonify, render_template, request, url_for
 
+from dashboard import central
 from pipeline import journal
 
 HOTE = "127.0.0.1"  # le tableau de bord n'est accessible que depuis cet ordinateur
@@ -19,6 +22,8 @@ JOURS_GRAPHIQUE = 14
 LIMITE_EXPORT = 5000
 LIMITE_ANALYSE = 5000
 TOP = 8
+CORPS_MAX = 1_000_000
+ROUTES_SANS_MOT_DE_PASSE = ("/api/ingest", "/api/ping")  # protégées par jeton, pas par mot de passe
 
 CATEGORIES = {
     "accepte": ("AUTORISEE", "PARTIEL"),
@@ -138,7 +143,7 @@ def preparer(ligne):
     return {
         "id": ligne["id"], "date": datetime.fromisoformat(ligne["date"]).strftime("%d/%m/%Y %H:%M:%S"),
         "origine": ORIGINES.get(ligne["source"], ligne["source"]), "projet": ligne["projet"],
-        "branche": ligne["branche"] or "", "auteur": ligne["auteur"] or "",
+        "branche": ligne["branche"] or "", "auteur": ligne["auteur"] or "", "emetteur": ligne["emetteur"] or "",
         "commit": ligne["commit_hash"] or "", "message": ligne["message"] or "",
         "verdict": LIBELLES_VERDICTS.get(ligne["verdict"], ligne["verdict"]),
         "classe": CLASSES.get(ligne["verdict"], "warn"), "code": "" if ligne["code"] is None else ligne["code"],
@@ -169,7 +174,7 @@ def detail(chemin_base, identifiant):
     fiche.update(
         fichiers=json.loads(ligne["fichiers"]), options=json.loads(ligne["options"]), etapes=etapes,
         trace=ligne["trace"] or "", detail=ligne["detail"] or "", etape_bloquante=ligne["etape_bloquante"] or "",
-        source=ligne["source"], date_iso=ligne["date"])
+        source=ligne["source"], date_iso=ligne["date"], machine=ligne["machine"] or "")
     return fiche
 
 
@@ -250,9 +255,23 @@ def exporter_csv(lignes):
     return "\ufeff" + sortie.getvalue()  # BOM : Excel lit correctement les accents
 
 
-def create_app(db_path=None, demo=False):
+def create_app(db_path=None, demo=False, mot_de_passe=None):
     application = Flask(__name__)
+    application.config["MAX_CONTENT_LENGTH"] = CORPS_MAX
+    mot_de_passe = mot_de_passe or os.environ.get("SECUREGATE_MOT_DE_PASSE") or None
     chemin_base = db_path or journal.BASE_PAR_DEFAUT
+
+    @application.before_request
+    def controle_acces():
+        """Si un mot de passe est défini, toutes les pages (sauf l'envoi des machines) le demandent."""
+        if not mot_de_passe or request.path in ROUTES_SANS_MOT_DE_PASSE:
+            return None
+        saisi = request.authorization
+        if saisi and saisi.username == "chef" and saisi.password and hmac.compare_digest(
+                saisi.password.encode("utf-8"), mot_de_passe.encode("utf-8")):
+            return None
+        return Response("Authentification requise (utilisateur : chef).", 401,
+                        {"WWW-Authenticate": 'Basic realm="SecureGate"'})
 
     @application.after_request
     def entetes_de_securite(reponse):
@@ -310,6 +329,30 @@ def create_app(db_path=None, demo=False):
         nom = "securegate-%s.csv" % datetime.now().strftime("%Y%m%d-%H%M")
         return Response(exporter_csv(evenements(chemin_base, filtres)), mimetype="text/csv; charset=utf-8",
                         headers={"Content-Disposition": "attachment; filename=" + nom})
+
+    @application.get("/machines")
+    def page_machines():
+        return render_template("machines.html", machines=central.machines(chemin_base), silence=central.SILENCE_JOURS,
+                               page="machines")
+
+    @application.get("/api/ping")
+    def api_ping():
+        jeton = central.authentifier(chemin_base, request.headers.get("Authorization"))
+        if jeton is None:
+            return jsonify(erreur="jeton invalide ou révoqué"), 401
+        return jsonify(ok=True, nom=jeton["nom"])
+
+    @application.post("/api/ingest")
+    def api_ingest():
+        jeton = central.authentifier(chemin_base, request.headers.get("Authorization"))
+        if jeton is None:
+            return jsonify(erreur="jeton invalide ou révoqué"), 401
+        corps = request.get_json(silent=True)
+        if not isinstance(corps, dict) or not isinstance(corps.get("evenements"), list):
+            return jsonify(erreur='format attendu : {"evenements": [...]}'), 400
+        if len(corps["evenements"]) > central.LOT_MAX:
+            return jsonify(erreur="trop d'événements (maximum %d par envoi)" % central.LOT_MAX), 400
+        return jsonify(central.traiter_lot(chemin_base, jeton["nom"], corps["evenements"]))
 
     @application.get("/api/stats")
     def api_stats():

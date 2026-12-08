@@ -7,7 +7,7 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
-from pipeline import journal  # noqa: E402
+from pipeline import journal, synchro  # noqa: E402
 
 ENV_DOCKER = ["-e", "SECUREGATE_SOURCE=docker", "-e", "SECUREGATE_EMIT_EVENT=1"]
 
@@ -55,6 +55,7 @@ def main():
     if evenement is not None:
         try:
             journal.enregistrer(RACINE / "rapports" / "securegate.db", completer(evenement, RACINE))
+            synchro.envoyer(RACINE / "rapports" / "securegate.db")
         except Exception as erreur:
             print("ATTENTION : événement Docker non enregistré (%s)" % erreur)
     return resultat.returncode

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titre %}Machines{% endblock %}
+{% block contenu %}
+  <section class="panneau">
+    <h2>Machines et développeurs connectés</h2>
+    <p class="sous-titre">Une ligne par jeton. Une machine est « silencieuse » si elle n'a rien envoyé depuis {{ silence }} jours ou plus :
+      hooks désinstallés, poste éteint ou contrôles contournés.</p>
+    {% if machines %}
+    <div class="defilement">
+    <table>
+      <thead><tr><th>Émetteur</th><th>Statut</th><th>Dernier envoi</th><th>Contrôles</th><th>Refusés</th><th>Sans contrôle</th><th>Projets</th><th>Poste(s)</th></tr></thead>
+      <tbody>
+      {% for m in machines %}
+        <tr>
+          <td><strong>{{ m.nom }}</strong></td>
+          <td><span class="badge {{ m.classe }}">{{ m.statut }}</span></td>
+          <td class="date">{{ m.dernier_affiche }}</td>
+          <td class="num">{{ m.total }}</td><td class="num">{{ m.refuses }}</td><td class="num">{{ m.sans_controle }}</td>
+          <td class="num">{{ m.projets }}</td><td>{{ m.machines }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="vide">Aucune machine pour l'instant. Créez un jeton avec <code>make jeton NOM="Prénom Nom"</code> puis donnez-le à votre collaborateur.</p>{% endif %}
+  </section>
+{% endblock %}
