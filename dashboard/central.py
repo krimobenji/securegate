@@ -148,6 +148,8 @@ def nettoyer_etape(e):
              "constats": [nettoyer_constat(c) for c in constats]}
     if e.get("detail"):
         etape["detail"] = texte(e["detail"], 2000)
+    if e.get("non_applicable") is True:
+        etape["non_applicable"] = True
     return etape
 
 

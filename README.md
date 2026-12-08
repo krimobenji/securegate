@@ -190,6 +190,18 @@ make connecter URL=http://<serveur>:8080                 # sur chaque poste
 Hors ligne, les contrôles ne sont jamais bloqués : les résultats sont envoyés plus tard. La page **Machines** signale
 les postes silencieux. Guide complet : `docs/guide_chef_de_projet.md`.
 
+## Utiliser SecureGate sur un autre projet Python
+
+```bash
+make cli                  # une fois par poste : installe la commande « securegate »
+cd ~/mon-projet
+securegate init           # crée securegate.json + installe les contrôles Git
+securegate check          # premier contrôle, sans commit
+```
+
+Ensuite, chaque commit et chaque push de ce projet est contrôlé, et visible dans le tableau de bord.
+Guide complet : `docs/guide_client.md`.
+
 ## Limites connues
 
 - Les hooks sont locaux : `git commit --no-verify` les contourne (visible dans le journal), et un

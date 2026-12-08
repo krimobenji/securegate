@@ -111,7 +111,7 @@ def maintenant():
     return datetime.now().isoformat(timespec="seconds")
 
 
-def construire_evenement(source, racine, debut, code, bilan, trace):
+def construire_evenement(source, racine, debut, code, bilan, trace, projet=None):
     """Transforme le bilan d'une exécution de la chaîne en un événement à enregistrer."""
     contexte = contexte_git(racine)
     etapes = []
@@ -120,12 +120,15 @@ def construire_evenement(source, racine, debut, code, bilan, trace):
                  "duree_s": e["duree_s"], "constats": e["constats"]}
         if e["statut"] in ("echec", "env"):
             etape["detail"] = e["detail"][-DETAIL_MAX:]
+        if e.get("non_applicable"):  # étape ignorée (ex. aucun test configuré) : le tableau de bord doit le montrer
+            etape["non_applicable"] = True
+            etape["detail"] = e["detail"][-DETAIL_MAX:]
         etapes.append(etape)
     est_commit_futur = source == "pre-commit"  # le commit n'existe pas encore : post-commit le liera
     return {
         "date": debut.isoformat(timespec="seconds"),
         "source": source,
-        "projet": Path(racine).name,
+        "projet": projet or Path(racine).name,
         "branche": contexte["branche"],
         "auteur": contexte["auteur"],
         "commit_hash": None if est_commit_futur else contexte["commit"],
@@ -166,7 +169,7 @@ def enregistrer(chemin_base, evenement):
         return curseur.lastrowid
 
 
-def lier_commit(chemin_base, racine, maintenant_iso=None):
+def lier_commit(chemin_base, racine, maintenant_iso=None, projet=None):
     """Appelée par le hook post-commit : relie le commit créé au contrôle qui l'a autorisé.
 
     Si aucun contrôle ne l'a précédé, le commit a échappé au hook pre-commit
@@ -175,13 +178,14 @@ def lier_commit(chemin_base, racine, maintenant_iso=None):
     contexte = contexte_git(racine)
     if not contexte["commit"]:
         return None
+    projet = projet or Path(racine).name
     maintenant_iso = maintenant_iso or maintenant()
     seuil = (datetime.fromisoformat(maintenant_iso) - FENETRE_LIAISON).isoformat(timespec="seconds")
     with connexion(chemin_base) as base:
         ligne = base.execute(
             "SELECT id FROM evenements WHERE source = 'pre-commit' AND commit_hash IS NULL AND code = 0"
-            " AND branche IS ? AND date >= ? ORDER BY id DESC LIMIT 1",
-            (contexte["branche"], seuil)).fetchone()
+            " AND branche IS ? AND projet = ? AND date >= ? ORDER BY id DESC LIMIT 1",
+            (contexte["branche"], projet, seuil)).fetchone()
         if ligne:
             base.execute("UPDATE evenements SET commit_hash = ?, message = ?, envoye = 0 WHERE id = ?",
                          (contexte["commit"], contexte["message"], ligne["id"]))
@@ -192,7 +196,7 @@ def lier_commit(chemin_base, racine, maintenant_iso=None):
               if reecriture else
               "Commit créé sans contrôle : le hook pre-commit n'a pas tourné (git commit --no-verify).")
     return enregistrer(chemin_base, {
-        "date": maintenant_iso, "source": "pre-commit", "projet": Path(racine).name,
+        "date": maintenant_iso, "source": "pre-commit", "projet": projet,
         "branche": contexte["branche"], "auteur": contexte["auteur"], "commit_hash": contexte["commit"],
         "message": contexte["message"], "fichiers": [], "verdict": "NON_CONTROLE", "code": None,
         "etape_bloquante": None, "duree_s": 0.0, "options": {}, "etapes": [], "trace": None,
@@ -222,12 +226,24 @@ def afficher(lignes):
 def main(argv=None):
     analyseur = argparse.ArgumentParser(description="Journal des contrôles SecureGate.")
     sous = analyseur.add_subparsers(dest="commande", required=True)
-    sous.add_parser("lier-commit", help="relie le dernier commit à son contrôle (hook post-commit)")
+    lien = sous.add_parser("lier-commit", help="relie le dernier commit à son contrôle (hook post-commit)")
+    lien.add_argument("--cible", metavar="DOSSIER", help="projet contrôlé (par défaut : SecureGate lui-même)")
     liste = sous.add_parser("lister", help="affiche les derniers événements")
     liste.add_argument("-n", type=int, default=20, help="nombre d'événements (20 par défaut)")
     args = analyseur.parse_args(argv)
     if args.commande == "lier-commit":
-        lier_commit(BASE_PAR_DEFAUT, RACINE)
+        racine, nom = RACINE, None
+        if args.cible:
+            racine = Path(args.cible).resolve()
+            try:
+                try:
+                    from pipeline import projet as config_projet
+                except ImportError:
+                    import projet as config_projet
+                nom = config_projet.charger(racine)[0]["nom"]
+            except Exception:  # noqa: BLE001  configuration illisible : on garde le nom du dossier
+                nom = None
+        lier_commit(BASE_PAR_DEFAUT, racine, projet=nom)
         try:  # envoi au serveur central (silencieux : un commit ne doit jamais échouer à cause du réseau)
             try:
                 from pipeline import synchro

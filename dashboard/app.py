@@ -171,6 +171,8 @@ def detail(chemin_base, identifiant):
     for etape in etapes:
         etape["libelle"] = LIBELLES_ETAPES.get(etape["statut"], etape["statut"])
         etape["classe"] = CLASSES_ETAPES.get(etape["statut"], "warn")
+        if etape.get("non_applicable"):
+            etape["libelle"], etape["classe"] = "Non applicable", "warn"
     fiche.update(
         fichiers=json.loads(ligne["fichiers"]), options=json.loads(ligne["options"]), etapes=etapes,
         trace=ligne["trace"] or "", detail=ligne["detail"] or "", etape_bloquante=ligne["etape_bloquante"] or "",

@@ -23,12 +23,21 @@ REGLES = [
 ]
 
 EXTENSIONS = {".py", ".env", ".cfg", ".ini", ".yml", ".yaml", ".json", ".txt", ".toml"}
-EXCLUS = {".venv", ".git", "__pycache__"}
+EXCLUS = {".venv", ".git", "__pycache__", "venv", "env", "node_modules", "site-packages", ".tox", "build", "dist"}
+
+# Dans un fichier .env, les valeurs ne sont généralement pas entre guillemets : DB_PASSWORD=hunter2
+REGLE_ENV = (
+    "secret-dans-fichier-env",
+    re.compile(r"""^\s*[A-Za-z_]*(password|passwd|pwd|secret|api_key|token)[A-Za-z_]*\s*=\s*[^\s"'#$][^\s#]{3,}\s*$""",
+               re.IGNORECASE),
+    "Ne pas commiter le fichier .env : l'ajouter à .gitignore et fournir un .env.example sans valeurs.",
+)
 
 
 def scanner_fichier(chemin):
     """Retourne la liste des (fichier, ligne, règle, conseil) trouvés dans un fichier."""
     trouvailles = []
+    regles = REGLES + [REGLE_ENV] if chemin.name.startswith(".env") else REGLES
     try:
         lignes = chemin.read_text(encoding="utf-8").splitlines()
     except (UnicodeDecodeError, OSError):
@@ -36,7 +45,7 @@ def scanner_fichier(chemin):
     for numero, ligne in enumerate(lignes, start=1):
         if "nosecret" in ligne:
             continue
-        for nom, motif, conseil in REGLES:
+        for nom, motif, conseil in regles:
             if motif.search(ligne):
                 trouvailles.append((chemin, numero, nom, conseil))
     return trouvailles
@@ -47,7 +56,7 @@ def lister_fichiers(cible):
         return [cible]
     return sorted(
         p for p in cible.rglob("*")
-        if p.is_file() and p.suffix in EXTENSIONS and not EXCLUS.intersection(p.parts)
+        if p.is_file() and (p.suffix in EXTENSIONS or p.name.startswith(".env")) and not EXCLUS.intersection(p.parts)
     )
 
 

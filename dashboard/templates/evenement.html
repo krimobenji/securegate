@@ -27,6 +27,7 @@
     <div class="etape">
       <p><span class="badge {{ et.classe }}">{{ et.libelle }}</span> <strong>{{ et.num }}/5 · {{ et.nom }}</strong>
          {% if et.statut != "non_execute" %}<span class="branche">· {{ et.duree_s }} s</span>{% endif %}</p>
+      {% if et.non_applicable and et.detail %}<p class="branche">{{ et.detail }}</p>{% endif %}
       {% for c in et.constats %}
       <div class="constat">
         <p><code>{{ c.fichier }}{% if c.ligne %}:{{ c.ligne }}{% endif %}</code> règle <strong>{{ c.regle }}</strong></p>
