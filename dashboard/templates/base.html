@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% block rafraichissement %}{% endblock %}
+  <title>SecureGate · {% block titre %}Tableau de bord{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if demo %}<div class="bandeau-demo">Mode démonstration : toutes les données affichées sont fictives.</div>{% endif %}
+<header class="entete">
+  <div>
+    <h1>SecureGate</h1>
+    <p class="sous-titre">Tableau de bord des contrôles : commits, pushs et conteneurs Docker</p>
+  </div>
+  <nav class="menu" aria-label="Navigation">
+    <a href="{{ url_for('accueil') }}" {% if page == 'evenements' %}class="actif"{% endif %}>Événements</a>
+    <a href="{{ url_for('page_analyse') }}" {% if page == 'analyse' %}class="actif"{% endif %}>Analyse</a>
+    <a href="{{ url_for('page_rapport') }}" {% if page == 'rapport' %}class="actif"{% endif %}>Rapport imprimable</a>
+    <a href="{{ url_for('export_csv') }}">Export CSV</a>
+  </nav>
+  {% block actualisation %}{% endblock %}
+</header>
+<main>
+{% block contenu %}{% endblock %}
+</main>
+<footer class="pied">Données locales · serveur accessible uniquement depuis cet ordinateur</footer>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{% if stats.par_origine %}
+<ul class="barres">
+  {% for b in stats.par_origine %}
+  <li>
+    <span class="nom">{{ b.origine }}</span>
+    <svg class="barre" viewBox="0 0 100 6" preserveAspectRatio="none" role="img"
+         aria-label="{{ b.origine }} : {{ b.accepte }} acceptés, {{ b.refuse }} refusés, {{ b.sans_controle }} sans contrôle">
+      {% for s in b.segments %}{% if s.largeur > 0 %}<rect class="{{ s.classe }}" x="{{ s.x }}" y="0" width="{{ s.largeur }}" height="6"/>{% endif %}{% endfor %}
+    </svg>
+    <span class="chiffres">{{ b.total }} <small>({{ b.accepte }} acceptés · {{ b.refuse }} refusés · {{ b.sans_controle }} sans contrôle)</small></span>
+  </li>
+  {% endfor %}
+</ul>
+<p class="legende-barres"><span class="pastille ok"></span> Accepté <span class="pastille ko"></span> Refusé <span class="pastille warn"></span> Sans contrôle</p>
+{% else %}<p class="vide">Aucune donnée pour ces filtres.</p>{% endif %}

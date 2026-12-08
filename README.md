@@ -165,6 +165,18 @@ chiffres clés (contrôles, acceptés, refusés, sans contrôle, taux de refus),
 Les contrôles lancés par `make docker-pipeline` y apparaissent aussi (origine « Docker »).
 API JSON : `/api/stats` et `/api/evenements`.
 
+Pages du tableau de bord :
+
+| Page | Contenu |
+|---|---|
+| Événements | liste filtrable ; un clic sur le numéro ouvre le **détail** (étapes, fichier, ligne, règle, correctif) |
+| Analyse | évolution sur 14 jours, défauts les plus fréquents, étapes qui bloquent, taux de refus par développeur et par branche |
+| Rapport imprimable | chiffres clés + graphiques + liste des livraisons refusées ou contournées (bouton « Imprimer / PDF ») |
+| Export CSV | tous les événements (ou le filtre choisi), lisible dans Excel |
+
+**Mode démonstration** : `make dashboard-demo` génère des données fictives dans `rapports/demo.db`
+(le vrai journal n'est jamais modifié) et affiche un bandeau « données fictives ». Utile pour la soutenance.
+
 ## Limites connues
 
 - Les hooks sont locaux : `git commit --no-verify` les contourne (visible dans le journal), et un

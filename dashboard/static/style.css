@@ -58,3 +58,35 @@ code { font: 13px ui-monospace, Consolas, monospace; background: var(--fond); pa
   .entete, main { padding-left: 16px; padding-right: 16px; }
   .barres li { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* --- A3 : navigation, analyse, détail, impression --- */
+.bandeau-demo { background: var(--warn-fond); color: var(--warn); text-align: center; padding: 6px 12px; font-weight: 600; font-size: 14px; }
+.menu { display: flex; flex-wrap: wrap; gap: 6px; }
+.menu a { text-decoration: none; padding: 6px 12px; border-radius: 8px; color: var(--texte); font-weight: 600; font-size: 14px; }
+.menu a:hover { background: var(--fond); }
+.menu a.actif { background: var(--accent); color: #fff; }
+.deux-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; }
+.histogramme { width: 100%; height: auto; max-height: 300px; }
+.histogramme rect.ok, .classement rect.ok { fill: var(--ok); } .histogramme rect.ko, .classement rect.ko { fill: var(--ko); }
+.histogramme rect.warn, .classement rect.warn { fill: var(--warn); }
+.axe { font-size: 9px; fill: var(--discret); }
+.classement { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.classement li { display: grid; grid-template-columns: minmax(140px, 2fr) minmax(80px, 2fr) 32px; gap: 12px; align-items: center; }
+.classement .nom { overflow-wrap: anywhere; font-size: 14px; }
+.classement .chiffres { text-align: right; font-weight: 600; }
+.rapport-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.rapport-tete h2 { margin: 0; }
+.fiche { display: grid; grid-template-columns: 170px 1fr; gap: 8px 16px; margin: 0; }
+.fiche dt { color: var(--discret); } .fiche dd { margin: 0; overflow-wrap: anywhere; }
+.etape { border-top: 1px solid var(--bord); padding: 10px 0; }
+.etape p { margin: 4px 0; }
+.constat { margin: 8px 0 8px 12px; padding: 8px 12px; border-left: 3px solid var(--ko); background: var(--fond); border-radius: 0 8px 8px 0; }
+.constat p { margin: 2px 0; } .correctif { color: var(--ok); }
+.liste-fichiers { margin: 0; padding-left: 20px; }
+@media print {
+  .menu, .pas-impression, .bandeau-demo, .reinit, .filtres, .pied { display: none; }
+  body { background: #fff; color: #000; }
+  .panneau, .carte { border: 1px solid #bbb; break-inside: avoid; }
+  main { padding: 0; max-width: none; }
+}
+@media (max-width: 760px) { .fiche { grid-template-columns: 1fr; } .deux-colonnes { grid-template-columns: 1fr; } }

@@ -1,0 +1,8 @@
+# A3 - tests (141 attendus) et journal reel intact apres la demo
+.....................................................................    [100%]
+141 passed in 2.29s
+python3 pipeline/journal.py lister 
+  N°  Date                 Origine     Verdict        Code  Branche         Détail
+  11  2026-12-06 21:59:33  pre-push    AUTORISEE         0  dashboard       feat(A2): tableau de bord web et journal des controles Docker
+  10  2026-12-06 21:59:27  pre-commit  PARTIEL           0  dashboard       feat(A2): tableau de bord web et journal des controles Docker
+   9  2026-12-06 21:43:31  pre-push    AUTORISEE         0  dashboard       docs: README complet et a jour (sprints 4 et 5, hooks, journal, Docker)

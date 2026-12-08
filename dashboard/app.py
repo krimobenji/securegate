@@ -1,9 +1,12 @@
 """Tableau de bord SecureGate : page web locale qui lit le journal des contrôles."""
+import csv
+import io
 import json
-from datetime import datetime
+from collections import Counter
+from datetime import datetime, timedelta
 from itertools import cycle, islice
 
-from flask import Flask, abort, jsonify, render_template, request, url_for
+from flask import Flask, Response, abort, jsonify, render_template, request, url_for
 
 from pipeline import journal
 
@@ -12,6 +15,10 @@ PORT = 8080
 LIMITE_PAR_DEFAUT = 50
 LIMITE_MAX = 500
 RAFRAICHISSEMENT_S = 10
+JOURS_GRAPHIQUE = 14
+LIMITE_EXPORT = 5000
+LIMITE_ANALYSE = 5000
+TOP = 8
 
 CATEGORIES = {
     "accepte": ("AUTORISEE", "PARTIEL"),
@@ -24,6 +31,8 @@ LIBELLES_VERDICTS = {
     "ENVIRONNEMENT": "Refusé (environnement)", "NON_CONTROLE": "Sans contrôle",
 }
 CLASSES = {"AUTORISEE": "ok", "PARTIEL": "ok", "BLOQUEE": "ko", "ENVIRONNEMENT": "ko", "NON_CONTROLE": "warn"}
+LIBELLES_ETAPES = {"ok": "Réussie", "echec": "Échec", "env": "Environnement", "non_execute": "Non exécutée"}
+CLASSES_ETAPES = {"ok": "ok", "echec": "ko", "env": "ko", "non_execute": "warn"}
 ORIGINES = {"pre-commit": "Commit", "pre-push": "Push", "docker": "Docker", "manuel": "Manuel", "demo": "Démo"}
 
 REQUETE_LISTE = """
@@ -38,6 +47,12 @@ SELECT source, verdict, COUNT(*) AS nombre FROM evenements
 WHERE (:origine = '' OR source = :origine) AND (:projet = '' OR projet = :projet)
 GROUP BY source, verdict
 """
+REQUETE_ANALYSE = """
+SELECT date, source, auteur, branche, verdict, etapes FROM evenements
+WHERE (:origine = '' OR source = :origine) AND (:projet = '' OR projet = :projet)
+ORDER BY id DESC LIMIT :n
+"""
+REQUETE_DETAIL = "SELECT * FROM evenements WHERE id = :id"
 TOUS_LES_VERDICTS = tuple(v for verdicts in CATEGORIES.values() for v in verdicts)
 
 
@@ -141,14 +156,108 @@ def projets(chemin_base):
         return [ligne["projet"] for ligne in base.execute("SELECT DISTINCT projet FROM evenements ORDER BY projet")]
 
 
-def create_app(db_path=None):
+def detail(chemin_base, identifiant):
+    with journal.connexion(chemin_base) as base:
+        ligne = base.execute(REQUETE_DETAIL, {"id": identifiant}).fetchone()
+    if ligne is None:
+        return None
+    fiche = preparer(ligne)
+    etapes = json.loads(ligne["etapes"])
+    for etape in etapes:
+        etape["libelle"] = LIBELLES_ETAPES.get(etape["statut"], etape["statut"])
+        etape["classe"] = CLASSES_ETAPES.get(etape["statut"], "warn")
+    fiche.update(
+        fichiers=json.loads(ligne["fichiers"]), options=json.loads(ligne["options"]), etapes=etapes,
+        trace=ligne["trace"] or "", detail=ligne["detail"] or "", etape_bloquante=ligne["etape_bloquante"] or "",
+        source=ligne["source"], date_iso=ligne["date"])
+    return fiche
+
+
+def classement(compteur, total_max=None):
+    """Transforme un Counter en lignes avec une largeur de barre (0-100)."""
+    lignes = compteur.most_common(TOP)
+    maximum = total_max or (lignes[0][1] if lignes else 1)
+    return [{"nom": nom, "nombre": nombre, "largeur": round(100.0 * nombre / maximum, 1)} for nom, nombre in lignes]
+
+
+def tableau_par(cle, lignes):
+    """Une ligne par auteur ou par branche : total, refusés, taux de refus."""
+    totaux, refuses = Counter(), Counter()
+    for ligne in lignes:
+        nom = ligne[cle] or "Inconnu"
+        totaux[nom] += 1
+        if categorie(ligne["verdict"]) == "refuse":
+            refuses[nom] += 1
+    resultat = [{"nom": nom, "total": total, "refuses": refuses[nom],
+                 "taux": round(100.0 * refuses[nom] / total, 1)} for nom, total in totaux.items()]
+    return sorted(resultat, key=lambda r: (-r["total"], r["nom"]))[:TOP]
+
+
+def analyse(chemin_base, filtres, aujourdhui=None):
+    with journal.connexion(chemin_base) as base:
+        lignes = base.execute(REQUETE_ANALYSE, {"origine": filtres["origine"], "projet": filtres["projet"],
+                                                "n": LIMITE_ANALYSE}).fetchall()
+    fin = (aujourdhui or datetime.now()).date()
+    jours = [fin - timedelta(days=i) for i in range(JOURS_GRAPHIQUE - 1, -1, -1)]
+    par_jour = {jour.isoformat(): {"accepte": 0, "refuse": 0, "sans_controle": 0} for jour in jours}
+    regles, etapes_bloquantes = Counter(), Counter()
+    for ligne in lignes:
+        jour = ligne["date"][:10]
+        if jour in par_jour:
+            par_jour[jour][categorie(ligne["verdict"])] += 1
+        if categorie(ligne["verdict"]) != "refuse":
+            continue
+        for etape in json.loads(ligne["etapes"]):
+            if etape["statut"] in ("echec", "env"):
+                etapes_bloquantes[etape["nom"]] += 1
+                for c in etape["constats"]:
+                    regles["%s · %s" % (etape["nom"], c["regle"])] += 1
+    maximum = max([sum(v.values()) for v in par_jour.values()] or [1]) or 1
+    colonnes = []
+    for i, jour in enumerate(jours):
+        valeurs = par_jour[jour.isoformat()]
+        y = 100.0
+        segments = []
+        for cat, classe in (("accepte", "ok"), ("refuse", "ko"), ("sans_controle", "warn")):
+            hauteur = 100.0 * valeurs[cat] / maximum
+            y -= hauteur
+            if hauteur > 0:
+                segments.append({"classe": classe, "y": round(y, 2), "hauteur": round(hauteur, 2)})
+        colonnes.append({"x": i * 40 + 6, "etiquette": jour.strftime("%d/%m"), "total": sum(valeurs.values()),
+                         "titre": "%s : %d acceptés, %d refusés, %d sans contrôle" % (
+                             jour.strftime("%d/%m"), valeurs["accepte"], valeurs["refuse"], valeurs["sans_controle"]),
+                         "segments": segments})
+    return {"colonnes": colonnes, "regles": classement(regles), "etapes": classement(etapes_bloquantes),
+            "auteurs": tableau_par("auteur", lignes), "branches": tableau_par("branche", lignes),
+            "analyses": len(lignes)}
+
+
+def cellule_csv(valeur):
+    """Empêche l'exécution de formules quand le CSV est ouvert dans Excel (injection CSV)."""
+    texte = "" if valeur is None else str(valeur)
+    return "'" + texte if texte[:1] in ("=", "+", "-", "@", "\t", "\r") else texte
+
+
+def exporter_csv(lignes):
+    sortie = io.StringIO()
+    ecrivain = csv.writer(sortie, delimiter=";")
+    ecrivain.writerow(["N°", "Date", "Origine", "Projet", "Branche", "Auteur", "Commit", "Message", "Résultat",
+                       "Code", "Problème détecté", "Durée (s)"])
+    for l in lignes:
+        ecrivain.writerow([cellule_csv(v) for v in (l["id"], l["date"], l["origine"], l["projet"], l["branche"],
+                                                    l["auteur"], l["commit"], l["message"], l["verdict"], l["code"],
+                                                    l["probleme"], l["duree"])])
+    return "\ufeff" + sortie.getvalue()  # BOM : Excel lit correctement les accents
+
+
+def create_app(db_path=None, demo=False):
     application = Flask(__name__)
     chemin_base = db_path or journal.BASE_PAR_DEFAUT
 
     @application.after_request
     def entetes_de_securite(reponse):
         reponse.headers["Content-Security-Policy"] = (
-            "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'")
+            "default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'")
         reponse.headers["X-Content-Type-Options"] = "nosniff"
         reponse.headers["Cache-Control"] = "no-store"
         return reponse
@@ -166,7 +275,41 @@ def create_app(db_path=None):
             origines=ORIGINES, categories=LIBELLES_CATEGORIES, rafraichir=rafraichir,
             delai=RAFRAICHISSEMENT_S, heure=datetime.now().strftime("%H:%M:%S"),
             lien_pause=url_for("accueil", auto=0, **parametres),
-            lien_reprise=url_for("accueil", **parametres))
+            lien_reprise=url_for("accueil", **parametres), page="evenements")
+
+    @application.context_processor
+    def contexte_commun():
+        return {"demo": demo}
+
+    @application.get("/evenement/<int:identifiant>")
+    def page_evenement(identifiant):
+        fiche = detail(chemin_base, identifiant)
+        if fiche is None:
+            abort(404)
+        return render_template("evenement.html", e=fiche, page="evenements")
+
+    @application.get("/analyse")
+    def page_analyse():
+        filtres = lire_filtres(request.args)
+        return render_template("analyse.html", filtres=filtres, a=analyse(chemin_base, filtres),
+                               stats=statistiques(chemin_base, filtres), projets=projets(chemin_base),
+                               origines=ORIGINES, page="analyse")
+
+    @application.get("/rapport")
+    def page_rapport():
+        filtres = lire_filtres(request.args)
+        a_traiter = dict(filtres, verdict="", n=LIMITE_MAX)
+        lignes = [l for l in evenements(chemin_base, a_traiter) if l["classe"] != "ok"]
+        return render_template("rapport.html", filtres=filtres, a=analyse(chemin_base, filtres),
+                               stats=statistiques(chemin_base, filtres), lignes=lignes,
+                               origines=ORIGINES, maintenant=datetime.now().strftime("%d/%m/%Y %H:%M"), page="rapport")
+
+    @application.get("/export.csv")
+    def export_csv():
+        filtres = dict(lire_filtres(request.args), n=LIMITE_EXPORT)
+        nom = "securegate-%s.csv" % datetime.now().strftime("%Y%m%d-%H%M")
+        return Response(exporter_csv(evenements(chemin_base, filtres)), mimetype="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": "attachment; filename=" + nom})
 
     @application.get("/api/stats")
     def api_stats():
