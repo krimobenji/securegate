@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """SecureGate : orchestrateur de la chaîne de contrôles (arrêt au premier échec)."""
 import json
+import os
 import re
 import shutil
 import socket
@@ -12,7 +13,16 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-RACINE = Path(__file__).resolve().parent.parent
+try:
+    from pipeline import journal, projet, synchro
+except ImportError:  # lancé comme script : le dossier pipeline/ est dans le chemin
+    import journal
+    import projet
+    import synchro
+
+RACINE = Path(__file__).resolve().parent.parent  # le moteur SecureGate (règles, scripts)
+CIBLE = RACINE                                   # le projet contrôlé (par défaut : SecureGate lui-même)
+CONFIG = None                                    # configuration du projet contrôlé (None = mode historique)
 PY = sys.executable
 NB_ETAPES = 5
 MAX_CONSTATS = 5
@@ -34,10 +44,21 @@ def constat(fichier, ligne, regle, description, correctif, gravite=""):
 
 
 def chemin_relatif(chemin):
-    try:
-        return str(Path(chemin).resolve().relative_to(RACINE))
-    except ValueError:
-        return str(chemin)
+    for base in (CIBLE, RACINE):
+        try:
+            return str(Path(chemin).resolve().relative_to(base))
+        except ValueError:
+            continue
+    return str(chemin)
+
+
+def sources_controlees():
+    """Dossiers analysés : ceux de securegate.json, ou « app » pour SecureGate lui-même."""
+    return list(CONFIG["sources"]) if CONFIG else ["app"]
+
+
+def source_principale():
+    return sources_controlees()[0].rstrip("/") + "/"
 
 
 def analyser_pytest(sortie, erreurs=""):
@@ -49,7 +70,7 @@ def analyser_pytest(sortie, erreurs=""):
                                     "Corriger le code testé (ou le test), puis relancer « make test »."))
         m = re.search(r"FAIL Required test coverage of (\d+)% not reached\. Total coverage: ([\d.]+)%", ligne)
         if m:
-            constats.append(constat("app/", None, "couverture",
+            constats.append(constat(source_principale(), None, "couverture",
                                     "couverture de %s %% inférieure au seuil de %s %%" % (m.group(2), m.group(1)),
                                     "Ajouter des tests pour les lignes non couvertes (« make coverage »)."))
     return constats
@@ -109,26 +130,39 @@ def port_libre():
 def smoke_test():
     """Démarre l'application sur un port libre et vérifie /health. Retourne (réussite, texte)."""
     port = port_libre()
-    url = "http://127.0.0.1:%d/health" % port
-    resultat = (False, "L'application n'a pas répondu sur /health (démarrage impossible).")
+    chemin = CONFIG["demarrage"]["chemin"] if CONFIG else "/health"
+    delai = CONFIG["demarrage"]["delai_s"] if CONFIG else 10
+    url = "http://127.0.0.1:%d%s" % (port, chemin)
+    resultat = (False, "L'application n'a pas répondu sur %s (démarrage impossible)." % chemin)
     trace = ""
     with tempfile.TemporaryDirectory() as dossier:
         base = str(Path(dossier) / "smoke.db")
-        serveur = subprocess.Popen([PY, "-c", CODE_SERVEUR, base, str(port)], cwd=RACINE,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if CONFIG:
+            lancement = projet.commande(CONFIG["demarrage"]["commande"], projet.python_de_la_cible(CIBLE, PY), port)
+            environnement = dict(os.environ, PORT=str(port))
+        else:
+            lancement = [PY, "-c", CODE_SERVEUR, base, str(port)]
+            environnement = None
         try:
-            limite = time.monotonic() + 10
+            serveur = subprocess.Popen(lancement, cwd=CIBLE, env=environnement,
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        except OSError as erreur:
+            return (False, "Commande de démarrage impossible à lancer : %s" % erreur)
+        try:
+            limite = time.monotonic() + delai
             while time.monotonic() < limite and serveur.poll() is None:
                 try:
-                    with urllib.request.urlopen(url, timeout=1) as reponse:
-                        corps = json.loads(reponse.read().decode("utf-8"))
-                    if corps.get("status") == "ok":
-                        resultat = (True, "GET /health : 200 %s" % corps)
+                    with urllib.request.urlopen(url, timeout=1) as reponse:  # nosec B310 : http://127.0.0.1 uniquement
+                        corps = reponse.read().decode("utf-8", "replace")
+                    if CONFIG:
+                        resultat = (True, "GET %s : %d" % (chemin, reponse.status))
+                    elif json.loads(corps).get("status") == "ok":
+                        resultat = (True, "GET /health : 200 %s" % json.loads(corps))
                     else:
                         resultat = (False, "Réponse inattendue de /health : %s" % corps)
                     break
                 except urllib.error.HTTPError as erreur:
-                    resultat = (False, "GET /health : réponse HTTP %d au lieu de 200" % erreur.code)
+                    resultat = (False, "GET %s : réponse HTTP %d au lieu de 200" % (chemin, erreur.code))
                     break
                 except (urllib.error.URLError, OSError):
                     time.sleep(0.2)
@@ -157,21 +191,40 @@ def outil(nom):
 
 def etapes():
     semgrep = outil("semgrep")
+    sources = sources_controlees()
     commande_semgrep = None
     if semgrep:
-        commande_semgrep = [semgrep, "--config", "security/semgrep/rules.yml", "--metrics=off",
-                            "--disable-version-check", "--error", "--quiet", "--json", "app"]
+        commande_semgrep = [semgrep, "--config", str(RACINE / "security" / "semgrep" / "rules.yml"), "--metrics=off",
+                            "--disable-version-check", "--error", "--quiet", "--json", *sources]
+    if CONFIG is None:  # SecureGate se contrôle lui-même : comportement historique
+        tests = {"cmd": [PY, "-m", "pytest", "-q", "--cov=app", "--cov-fail-under=80"], "non_applicable": None}
+        demarrage = {"non_applicable": None}
+    else:
+        tests = commande_des_tests()
+        demarrage = {"non_applicable": None if CONFIG["demarrage"] else
+                     "aucune commande de démarrage configurée (clé « demarrage » de securegate.json)"}
     return [
-        {"num": 1, "nom": "Tests fonctionnels", "code": 10, "analyse": analyser_pytest,
-         "cmd": [PY, "-m", "pytest", "-q", "--cov=app", "--cov-fail-under=80"]},
-        {"num": 2, "nom": "Démarrage de l'application", "code": 15, "fonction": smoke_test},
+        {"num": 1, "nom": "Tests fonctionnels", "code": 10, "analyse": analyser_pytest, **tests},
+        {"num": 2, "nom": "Démarrage de l'application", "code": 15, "fonction": smoke_test, **demarrage},
         {"num": 3, "nom": "Détection de secrets", "code": 20, "analyse": analyser_secrets,
-         "cmd": [PY, "security/secret_scan.py", "app"]},
+         "cmd": [PY, str(RACINE / "security" / "secret_scan.py"), *sources]},
         {"num": 4, "nom": "Analyse Bandit", "code": 30, "analyse": analyser_bandit,
-         "cmd": [PY, "-m", "bandit", "-r", "app", "-ll", "-q", "-f", "json"]},
+         "cmd": [PY, "-m", "bandit", "-r", *sources, "-ll", "-q", "-f", "json"]},
         {"num": 5, "nom": "Règles Semgrep", "code": 40, "analyse": analyser_semgrep,
          "cmd": commande_semgrep},
     ]
+
+
+def commande_des_tests():
+    """Étape 1 d'un projet contrôlé : la commande de tests de securegate.json, avec l'interpréteur du projet."""
+    if not CONFIG["tests"]:
+        return {"cmd": None, "non_applicable": "aucun test configuré (clé « tests » de securegate.json) : étape non vérifiée"}
+    python = projet.python_de_la_cible(CIBLE, PY)
+    cmd = projet.commande(CONFIG["tests"]["commande"], python)
+    seuil = CONFIG["tests"]["couverture_min"]
+    if seuil:
+        cmd += ["--cov=" + source for source in CONFIG["sources"]] + ["--cov-fail-under=%d" % seuil]
+    return {"cmd": cmd, "non_applicable": None}
 
 
 def extrait(texte, maximum=25):
@@ -181,16 +234,18 @@ def extrait(texte, maximum=25):
 
 def executer(etape):
     """Retourne {'statut': 'ok' | 'echec' | 'env', 'constats': [...], 'detail': texte}."""
+    if etape.get("non_applicable"):
+        return {"statut": "ok", "constats": [], "detail": etape["non_applicable"], "non_applicable": True}
     if "fonction" in etape:
         reussite, texte = etape["fonction"]()
         if reussite:
             return {"statut": "ok", "constats": [], "detail": texte}
         return {"statut": "echec", "detail": texte, "constats": [constat(
-            "app/", None, "démarrage", texte.splitlines()[0],
-            "Lancer « python3 -m app.main » et lire l'erreur affichée.")]}
+            source_principale(), None, "démarrage", texte.splitlines()[0],
+            "Lancer la commande de démarrage du projet à la main et lire l'erreur affichée.")]}
     if etape["cmd"] is None:
         return {"statut": "env", "constats": [], "detail": "Outil introuvable : lancez « make setup »."}
-    r = subprocess.run(etape["cmd"], capture_output=True, text=True, cwd=RACINE)
+    r = subprocess.run(etape["cmd"], capture_output=True, text=True, cwd=CIBLE)
     if r.returncode == 0:
         return {"statut": "ok", "constats": [], "detail": ""}
     return {"statut": "echec", "constats": etape["analyse"](r.stdout, r.stderr),
@@ -257,7 +312,7 @@ def creer_dossier(debut):
 
 def ecrire_rapport(dossier, debut, bilan, code):
     rapport = {
-        "projet": "SecureGate",
+        "projet": CIBLE.name if CONFIG else "SecureGate",
         "date": debut.isoformat(timespec="seconds"),
         "verdict": bilan["verdict"],
         "exit_code": code,
@@ -349,7 +404,13 @@ def lire_arguments(argv):
                            help="Bandit signale aussi les alertes de gravité faible")
     analyseur.add_argument("--stages", metavar="LISTE",
                            help="n'exécuter que ces étapes, par exemple 1,3 ou 3-5")
+    analyseur.add_argument("--cible", metavar="DOSSIER", default=os.environ.get("SECUREGATE_CIBLE"),
+                           help="projet à contrôler (par défaut : SecureGate lui-même)")
+    analyseur.add_argument("--source", default=os.environ.get("SECUREGATE_SOURCE", "manuel"),
+                           help="origine du contrôle : " + ", ".join(journal.SOURCES))
     args = analyseur.parse_args(argv)
+    if args.source not in journal.SOURCES:
+        analyseur.error("--source : valeurs possibles : " + ", ".join(journal.SOURCES))
     try:
         args.selection = lire_selection(args.stages)
     except ValueError as erreur:
@@ -370,10 +431,17 @@ def verifier_environnement(liste, selection):
     for etape in liste:
         if etape["num"] not in selection:
             continue
-        for module in MODULES_REQUIS.get(etape["num"], []):
+        for module in ([] if CONFIG and etape["num"] == 1 else MODULES_REQUIS.get(etape["num"], [])):
             if importlib.util.find_spec(module) is None:
                 manques.append("module Python « %s » (étape %d)" % (module, etape["num"]))
-        if "cmd" in etape and etape["cmd"] is None:
+        if etape["num"] == 1 and CONFIG and etape.get("cmd"):
+            python = etape["cmd"][0]
+            modules = ["pytest"] + (["pytest_cov"] if CONFIG["tests"]["couverture_min"] else [])
+            for module in modules:
+                if subprocess.run([python, "-c", "import " + module], capture_output=True, cwd=CIBLE).returncode != 0:
+                    manques.append("module Python « %s » dans l'environnement du projet (étape 1) : pip install %s"
+                                   % (module, module.replace("_", "-")))
+        if "cmd" in etape and etape["cmd"] is None and not etape.get("non_applicable"):
             manques.append("commande « semgrep » (étape %d)" % etape["num"])
     return manques
 
@@ -415,7 +483,12 @@ def lancer_chaine(selection, keep_going=False, strict=False):
         enreg.update(statut=resultat["statut"], duree_s=round(duree, 2),
                      constats=resultat["constats"], detail=resultat["detail"])
         if resultat["statut"] == "ok":
-            print("%s OK (%.1f s)" % (titre, duree))
+            if resultat.get("non_applicable"):
+                enreg["non_applicable"] = True
+                print("%s NON APPLICABLE" % titre)
+                print("      %s" % resultat["detail"])
+            else:
+                print("%s OK (%.1f s)" % (titre, duree))
             continue
         code = 2 if resultat["statut"] == "env" else etape["code"]
         enreg["code"] = code
@@ -427,8 +500,11 @@ def lancer_chaine(selection, keep_going=False, strict=False):
             break
 
     if not codes:
+        ignorees = [str(e["num"]) for e in bilan["etapes"] if e.get("non_applicable")]
         if len(selection) == NB_ETAPES:
             print("\nLIVRAISON AUTORISÉE")
+            if ignorees:
+                print("  Attention : étape(s) %s non applicable(s), donc non vérifiée(s)." % ", ".join(ignorees))
         else:
             bilan["verdict"] = "PARTIEL"
             print("\nCONTRÔLE PARTIEL RÉUSSI : étapes %s" % ", ".join(str(n) for n in selection))
@@ -450,9 +526,31 @@ def lancer_chaine(selection, keep_going=False, strict=False):
     return code, bilan
 
 
+def configurer_cible(chemin):
+    """Pointe la chaîne vers un autre projet. Retourne un message d'erreur, ou None si tout va bien."""
+    global CIBLE, CONFIG, DOSSIER_RAPPORTS
+    dossier = Path(chemin).expanduser().resolve()
+    if not dossier.is_dir():
+        return "le dossier %s n'existe pas" % chemin
+    try:
+        config, _ = projet.charger(dossier)
+    except projet.ConfigInvalide as erreur:
+        return "%s : %s" % (projet.NOM_FICHIER, erreur)
+    os.chdir(dossier)
+    CIBLE, CONFIG = dossier, config
+    DOSSIER_RAPPORTS = DOSSIER_RAPPORTS / "projets" / config["nom"]
+    return None
+
+
 def main(argv=None):
     args = lire_arguments(sys.argv[1:] if argv is None else argv)
     debut = datetime.now()
+    base_journal = DOSSIER_RAPPORTS / "securegate.db"  # un seul journal par poste, tous projets confondus
+    if args.cible:
+        erreur = configurer_cible(args.cible)
+        if erreur:
+            print("Erreur : %s" % erreur)
+            return CODE_USAGE
     dossier = creer_dossier(debut)
     console = io.StringIO()
     ecran = sys.stdout
@@ -465,6 +563,21 @@ def main(argv=None):
     ecrire_rapport(dossier, debut, bilan, code)
     ecrire_junit(dossier, bilan)
     ajouter_historique(dossier, debut, bilan, code)
+    evenement = None
+    try:
+        evenement = journal.construire_evenement(args.source, CIBLE, debut, code, bilan,
+                                                 chemin_relatif(dossier), CONFIG["nom"] if CONFIG else None)
+        journal.enregistrer(base_journal, evenement)
+    except Exception as erreur:  # le journal ne doit jamais changer le verdict de la chaîne
+        print("ATTENTION : événement non enregistré dans le journal (%s)" % erreur)
+    try:  # envoi au serveur central : une panne réseau ne change jamais le verdict
+        envoi = synchro.envoyer(base_journal)
+        if envoi["etat"] in ("injoignable", "refuse", "erreur"):
+            print("Serveur central : %s" % envoi["message"])
+    except Exception:  # noqa: BLE001
+        pass
+    if evenement is not None and os.environ.get("SECUREGATE_EMIT_EVENT") == "1":
+        print(journal.MARQUEUR + json.dumps(evenement, ensure_ascii=False))
     print("Traces : %s/" % chemin_relatif(dossier))
     return code
 

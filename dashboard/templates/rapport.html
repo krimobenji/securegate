@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titre %}Rapport{% endblock %}
+{% block contenu %}
+  <section class="panneau">
+    <div class="rapport-tete">
+      <div><h2>Rapport de contrôle SecureGate</h2>
+        <p class="sous-titre">Édité le {{ maintenant }}{% if filtres.projet %} · projet {{ filtres.projet }}{% endif %}{% if filtres.origine %} · origine {{ origines[filtres.origine] }}{% endif %}</p></div>
+      <button type="button" id="imprimer" class="pas-impression">Imprimer / enregistrer en PDF</button>
+    </div>
+    <div class="cartes">
+      <div class="carte"><span class="valeur">{{ stats.total }}</span><span class="legende">Contrôles</span></div>
+      <div class="carte ok"><span class="valeur">{{ stats.acceptes }}</span><span class="legende">Acceptés</span></div>
+      <div class="carte ko"><span class="valeur">{{ stats.refuses }}</span><span class="legende">Refusés</span></div>
+      <div class="carte warn"><span class="valeur">{{ stats.sans_controle }}</span><span class="legende">Sans contrôle</span></div>
+      <div class="carte"><span class="valeur">{{ stats.taux_refus }} %</span><span class="legende">Taux de refus</span></div>
+    </div>
+  </section>
+  {% include "_graphiques.html" %}
+  <section class="panneau">
+    <h2>Livraisons refusées ou contournées ({{ lignes|length }})</h2>
+    {% if lignes %}
+    <table>
+      <thead><tr><th>N°</th><th>Date</th><th>Origine</th><th>Auteur</th><th>Résultat</th><th>Problème détecté</th></tr></thead>
+      <tbody>{% for l in lignes %}<tr><td class="num">{{ l.id }}</td><td class="date">{{ l.date }}</td><td>{{ l.origine }}</td><td>{{ l.auteur }}</td>
+        <td><span class="badge {{ l.classe }}">{{ l.verdict }}</span></td><td class="probleme">{{ l.probleme }}</td></tr>{% endfor %}</tbody>
+    </table>{% else %}<p class="vide">Aucune livraison refusée ou contournée.</p>{% endif %}
+  </section>
+  <script src="{{ url_for('static', filename='imprimer.js') }}"></script>
+{% endblock %}

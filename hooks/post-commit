@@ -1,0 +1,8 @@
+#!/bin/sh
+# SecureGate : relie le commit créé à son contrôle dans le journal (ne bloque jamais).
+RACINE=$(git rev-parse --show-toplevel) || exit 0
+cd "$RACINE" || exit 0
+if [ -x "$RACINE/.venv/bin/python" ]; then PY="$RACINE/.venv/bin/python"; else PY=python3; fi
+
+"$PY" pipeline/journal.py lier-commit >/dev/null 2>&1
+exit 0

@@ -1,13 +1,12 @@
-# securegate
-Mini-chaîne DevSecOps locale avec contrôle bloquant
 # SecureGate
 
-Mini-chaîne DevSecOps locale avec contrôle bloquant 
+Mini-chaîne DevSecOps locale avec contrôle bloquant.
 
-**Équipe :** BENJELLOUN Abdelkrim, CHOUIEKH Ahmed Mouataz  
+**Équipe :** BENJELLOUN Abdelkrim, CHOUIEKH Ahmed Mouataz
 **Encadrant :** Abdellah OUAGUID
 
 ## Objectif
+
 Dans une petite équipe qui livre souvent de nouvelles versions, des défauts élémentaires (une fonction
 cassée, un mot de passe écrit dans le code, une requête SQL non protégée) passent en production alors
 qu'un simple contrôle avant la livraison les aurait arrêtés.
@@ -17,29 +16,60 @@ des tests fonctionnels et des contrôles de sécurité ciblés. Si l'un d'eux é
 explique clairement la cause (fichier, ligne, règle, correctif) et renvoie un code d'erreur : la
 livraison est bloquée jusqu'à correction.
 
+Des **hooks Git** appliquent cette chaîne automatiquement : un commit ou un push dangereux est refusé
+avant même de partir.
 
 ## Démarrage rapide
+
+Installation en deux étapes :
+
     git clone https://github.com/krimobenji/securegate.git
     cd securegate
-    make setup
-    make test
+    sh scripts/install.sh     # étape 1 : environnement, dépendances, hooks Git, diagnostic
+    make pipeline             # étape 2 : lancer la chaîne de contrôles
+
+Ensuite, chaque `git commit` et chaque `git push` est contrôlé automatiquement.
+Un problème ? `make doctor` diagnostique l'environnement et indique le correctif.
+Avec Docker uniquement (rien à installer d'autre) : `make docker-pipeline`.
 
 ## Prérequis
+
 - Linux, macOS ou Windows avec WSL
-- Git, Python 3.11 ou plus, Make
+- Git, Python 3.10 ou plus, Make
+- Docker (facultatif : application et chaîne en conteneur)
 
 ## Commandes disponibles
-(Lancez `make` et recopiez la liste.)
 
-## État d'avancement
-- [x] Sprint 1 : socle (application /health, tests, Makefile)
-- [x] Sprint 2 : application complète
-- [x] Sprint 3 : contrôles de sécurité
-- [ ] Sprint 4 : orchestrateur et blocage
-- [ ] Sprint 5 : lancement en deux étapes et recette
-- [ ] Sprint 6 : extensions et soutenance
+| Commande | Rôle |
+|---|---|
+| `sh scripts/install.sh` | Installe tout : `.venv`, dépendances, hooks Git, diagnostic |
+| `make doctor` | Diagnostique l'environnement (code 2 si un élément bloquant manque) |
+| `make hooks` / `make unhooks` | Active / désactive les hooks Git |
+| `make test` / `make coverage` | Tests / tests avec couverture (seuil bloquant à 80 %) |
+| `make secrets` / `make bandit` / `make semgrep` | Un contrôle de sécurité isolé |
+| `make securite` | Les trois contrôles de sécurité à la suite |
+| `make pipeline` | Toute la chaîne de contrôles (options : `ARGS="--keep-going"`) |
+| `make journal` | Derniers contrôles enregistrés (`ARGS="-n 50"` pour plus) |
+| `make demo` | Démonstration automatique (commits et pushs refusés puis acceptés) |
+| `make defects` | Liste le catalogue de défauts fictifs |
+| `make defect NAME=sqli` | Injecte un défaut (`make fix NAME=sqli` le corrige) |
+| `make fix-all` | Remet tout le code sain |
+| `make docker-up` / `make docker-down` | Lance / arrête l'application dans Docker |
+| `make docker-pipeline` | Chaîne SecureGate dans un conteneur |
+
+## Structure du dépôt
+
+    app/            application cible (API Flask de démonstration)
+    tests/          tests automatiques
+    pipeline/       orchestrateur de la chaîne (devsecops.py) et journal (journal.py)
+    security/       détecteur de secrets et règles Semgrep
+    scripts/        installation, diagnostic, démonstration, catalogue de défauts
+    hooks/          hooks Git (pre-commit, pre-push, post-commit)
+    docs/           recettes et preuves
+    Dockerfile, Dockerfile.securegate, docker-compose.yml
 
 ## API de l'application cible
+
 | Route | Rôle | Codes |
 |---|---|---|
 | GET /health | État et version | 200 |
@@ -47,9 +77,8 @@ livraison est bloquée jusqu'à correction.
 | POST /login | Se connecter | 200, 401 |
 | GET /users?name=... | Rechercher des utilisateurs | 200, 400 |
 
-Couverture de code : `make coverage` (seuil bloquant à 80 %).
-
 ## Contrôles de sécurité
+
 | Commande | Contrôle | Outil |
 |---|---|---|
 | `make secrets` | Secrets écrits en dur | Détecteur local |
@@ -58,6 +87,7 @@ Couverture de code : `make coverage` (seuil bloquant à 80 %).
 | `make securite` | Les trois à la suite, arrêt au premier échec | |
 
 ## Catalogue de défauts fictifs
+
 | Défaut | Description | Détecté par |
 |---|---|---|
 | `sqli` | Requête SQL construite par concaténation | Bandit, Semgrep |
@@ -65,12 +95,11 @@ Couverture de code : `make coverage` (seuil bloquant à 80 %).
 | `weakhash` | Hachage faible MD5 | Bandit |
 | `bug` | Erreur fonctionnelle (409 devenu 200) | pytest |
 
-Injecter : `make defect NAME=sqli` — Corriger : `make fix NAME=sqli` — Tout remettre sain : `make fix-all`.
+Injecter : `make defect NAME=sqli`. Corriger : `make fix NAME=sqli`. Tout remettre sain : `make fix-all`.
 
-## Chaîne DevSecOps (Sprint 4)
+## Chaîne DevSecOps
 
-Lancer toute la chaîne de contrôles : `make pipeline` (ou `python3 pipeline/devsecops.py`).
-
+Lancer toute la chaîne : `make pipeline` (ou `python3 pipeline/devsecops.py`).
 La chaîne s'arrête au premier échec et la livraison est alors bloquée.
 
 | Étape | Contrôle | Code si échec |
@@ -82,27 +111,41 @@ La chaîne s'arrête au premier échec et la livraison est alors bloquée.
 | 5 | Règles Semgrep | 40 |
 
 Autres codes : `2` environnement incomplet (outil manquant), `64` mauvaise utilisation de la commande.
+Avec `make`, un échec s'affiche toujours `Error N` et `make` retourne 2 : le code précis est celui
+du script (`python3 pipeline/devsecops.py; echo $?`).
 
-Options : `make pipeline ARGS="--keep-going"` (tout voir), `ARGS="--stages 1,3"` (étapes choisies),
-`ARGS="--strict"` (Bandit signale aussi les alertes faibles). Un contrôle partiel n'autorise jamais la livraison.
+Chaque échec indique le fichier, la ligne, la règle et le correctif.
 
-Chaque exécution laisse ses traces dans `rapports/AAAA-MM-JJ_HHMMSS/` (console.log, report.json, junit.xml)
-et une ligne dans `rapports/historique.log`. Ce dossier n'est pas versionné.
+**Options** (`make pipeline ARGS="..."`) :
+- `--keep-going` : continue après un échec et liste tous les problèmes (code du premier échec).
+- `--stages 1,3` ou `--stages 3-5` : n'exécute que ces étapes. Un contrôle partiel n'autorise jamais la livraison.
+- `--strict` : Bandit signale aussi les alertes de gravité faible.
+- `--source` : origine du contrôle pour le journal (manuel, pre-commit, pre-push, docker, demo).
 
-Recette : voir `docs/recette_sprint4.md`.
+**Traces** : chaque exécution crée `rapports/AAAA-MM-JJ_HHMMSS/` (console.log, report.json, junit.xml)
+et ajoute une ligne à `rapports/historique.log`. Ce dossier n'est pas versionné.
 
-## Installation en deux étapes (Sprint 5)
+## Hooks Git
 
-1. **Installer** : `sh scripts/install.sh`
-   Crée l'environnement virtuel `.venv`, installe les dépendances, active les hooks Git et lance le diagnostic.
-2. **Utiliser** : `make pipeline`
+Les hooks sont activés par `sh scripts/install.sh` (ou `make hooks`) :
 
-Ensuite, chaque `git commit` (contrôle rapide : secrets, Bandit, Semgrep) et chaque `git push`
-(chaîne complète) est contrôlé automatiquement : si la livraison n'est pas autorisée, l'opération est refusée.
+| Hook | Quand | Ce qui est exécuté |
+|---|---|---|
+| `pre-commit` | avant chaque commit | contrôle rapide : étapes 3 à 5 (secrets, Bandit, Semgrep) |
+| `pre-push` | avant chaque push | chaîne complète : étapes 1 à 5 |
+| `post-commit` | après chaque commit | relie le commit à son contrôle dans le journal (ne bloque jamais) |
 
-Un problème ? `make doctor` diagnostique l'environnement et indique le correctif.
-Les hooks peuvent être désactivés avec `make unhooks` et réactivés avec `make hooks`.
-Limite connue : `git commit --no-verify` contourne les hooks locaux (le contrôle côté serveur est prévu au Sprint 6).
+Si la livraison n'est pas autorisée, le commit ou le push est refusé et le message indique quoi corriger.
+Désactiver : `make unhooks`. Diagnostiquer : `make doctor`.
+
+## Journal des contrôles
+
+Chaque contrôle (commit, push, lancement manuel) est enregistré dans `rapports/securegate.db` :
+origine, projet, branche, auteur, commit, verdict, code, étape bloquante et détail des problèmes.
+
+- `make journal` affiche les derniers événements.
+- Un commit créé avec `git commit --no-verify` est enregistré en `NON_CONTROLE` : le contournement est visible.
+- Le journal n'est pas versionné (dossier `rapports/`).
 
 ## Docker
 
@@ -110,4 +153,88 @@ Limite connue : `git commit --no-verify` contourne les hooks locaux (le contrôl
 - `make docker-pipeline` : lance toute la chaîne SecureGate dans un conteneur, sans rien installer (seul Docker est requis).
   Pour lire le code de retour précis (10, 20, 30...) : `docker compose run --rm securegate; echo $?`
 
-Recette du Sprint 5 : voir `docs/recette_sprint5.md`.
+## Tableau de bord
+
+```bash
+make dashboard        # puis ouvrir http://127.0.0.1:8080
+```
+
+Page web locale (accessible uniquement depuis cet ordinateur) qui lit le journal `rapports/securegate.db` :
+chiffres clés (contrôles, acceptés, refusés, sans contrôle, taux de refus), répartition par origine
+(commit, push, Docker), liste filtrable des événements avec le problème détecté (fichier, ligne, règle).
+Les contrôles lancés par `make docker-pipeline` y apparaissent aussi (origine « Docker »).
+API JSON : `/api/stats` et `/api/evenements`.
+
+Pages du tableau de bord :
+
+| Page | Contenu |
+|---|---|
+| Événements | liste filtrable ; un clic sur le numéro ouvre le **détail** (étapes, fichier, ligne, règle, correctif) |
+| Analyse | évolution sur 14 jours, défauts les plus fréquents, étapes qui bloquent, taux de refus par développeur et par branche |
+| Rapport imprimable | chiffres clés + graphiques + liste des livraisons refusées ou contournées (bouton « Imprimer / PDF ») |
+| Export CSV | tous les événements (ou le filtre choisi), lisible dans Excel |
+
+**Mode démonstration** : `make dashboard-demo` génère des données fictives dans `rapports/demo.db`
+(le vrai journal n'est jamais modifié) et affiche un bandeau « données fictives ». Utile pour la soutenance.
+
+## Mode équipe (plusieurs machines, plusieurs projets)
+
+Un **serveur central** reçoit les résultats de tous les postes ; chaque collaborateur a son **jeton**.
+
+```bash
+export SECUREGATE_MOT_DE_PASSE='...'; make serveur      # sur le poste serveur
+make jeton NOM="Sara K."                                 # un jeton par collaborateur
+make connecter URL=http://<serveur>:8080                 # sur chaque poste
+```
+
+Hors ligne, les contrôles ne sont jamais bloqués : les résultats sont envoyés plus tard. La page **Machines** signale
+les postes silencieux. Guide complet : `docs/guide_chef_de_projet.md`.
+
+## Utiliser SecureGate sur un autre projet Python
+
+```bash
+make cli                  # une fois par poste : installe la commande « securegate »
+cd ~/mon-projet
+securegate init           # crée securegate.json + installe les contrôles Git
+securegate check          # premier contrôle, sans commit
+```
+
+Ensuite, chaque commit et chaque push de ce projet est contrôlé, et visible dans le tableau de bord.
+Guide complet : `docs/guide_client.md`.
+
+## Essayer SecureGate sur les projets d'exemple
+
+Le dossier `examples/` contient deux petits projets Python à essayer avant de brancher SecureGate sur un vrai projet :
+
+| Projet | Contenu | Résultat de `securegate check` |
+|---|---|---|
+| `examples/projet-sain` | tests verts, SQL paramétré, secret lu dans l'environnement | **AUTORISÉE** (code 0) |
+| `examples/projet-defauts` | mot de passe en clair + injection SQL (volontaires) | **BLOQUÉE** (code 20, puis 30 après correction du secret) |
+
+`make exemples` vérifie automatiquement ces deux comportements. Le guide pas à pas est dans `docs/guide_client.md`.
+
+## Limites connues
+
+- Les hooks sont locaux : `git commit --no-verify` les contourne (visible dans le journal), et un
+  `git push --no-verify` n'est pas détectable en local. Un contrôle côté serveur (GitHub Actions) est prévu.
+- Les hooks ne sont pas copiés par `git clone` : chaque développeur lance `sh scripts/install.sh`.
+- Le contrôle du commit analyse le dossier de travail, pas uniquement les fichiers de l'index.
+- Les analyses Bandit et les règles Semgrep couvrent le Python.
+
+## Recettes
+
+- Sprint 4 (chaîne, RT-01 à RT-03) : `docs/recette_sprint4.md`
+- Sprint 5 (hooks, installation, démonstration, Docker, RT-04 à RT-08) : `docs/recette_sprint5.md`
+
+## État d'avancement
+
+- [x] Sprint 1 : socle (application /health, tests, Makefile)
+- [x] Sprint 2 : application complète
+- [x] Sprint 3 : contrôles de sécurité
+- [x] Sprint 4 : orchestrateur et blocage (chaîne en 5 étapes, messages clairs, traces, options)
+- [x] Sprint 5 : lancement en deux étapes, hooks Git, diagnostic, démonstration, Docker Compose et recette
+- [ ] Extension A : dashboard du chef de projet (journal des contrôles : fait ; interface web : à venir)
+- [ ] Extension B : analyse du projet d'un client
+- [ ] Sprint 6 : GitHub Actions, SBOM, scan d'image, dossier de soutenance
+
+Versions publiées : `v0.1-sprint1`, `v0.2-sprint2`, `v0.3-sprint3`, `v0.4-sprint4`, `v0.5-sprint5`.

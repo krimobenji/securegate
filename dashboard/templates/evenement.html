@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titre %}Événement {{ e.id }}{% endblock %}
+{% block contenu %}
+  <p><a href="{{ url_for('accueil') }}">← Retour à la liste</a></p>
+  <section class="panneau">
+    <div class="rapport-tete">
+      <h2>Événement n° {{ e.id }} <span class="badge {{ e.classe }}">{{ e.verdict }}</span></h2>
+    </div>
+    <dl class="fiche">
+      <dt>Date</dt><dd>{{ e.date }}</dd>
+      <dt>Origine</dt><dd>{{ e.origine }}</dd>
+      <dt>Projet · branche</dt><dd>{{ e.projet }}{% if e.branche %} · {{ e.branche }}{% endif %}</dd>
+      <dt>Auteur</dt><dd>{{ e.auteur or "—" }}</dd>
+      {% if e.emetteur %}<dt>Reçu de</dt><dd>{{ e.emetteur }}{% if e.machine %} · machine {{ e.machine }}{% endif %}</dd>{% endif %}
+      <dt>Commit</dt><dd>{% if e.commit %}<code>{{ e.commit }}</code> {{ e.message }}{% else %}— (commit pas encore créé ou contrôle manuel){% endif %}</dd>
+      <dt>Code de retour</dt><dd>{{ e.code if e.code != "" else "—" }}</dd>
+      <dt>Durée</dt><dd>{{ e.duree if e.duree is not none else "—" }} s</dd>
+      {% if e.etape_bloquante %}<dt>Étape bloquante</dt><dd>{{ e.etape_bloquante }}</dd>{% endif %}
+      {% if e.detail %}<dt>Explication</dt><dd>{{ e.detail }}</dd>{% endif %}
+      <dt>Traces</dt><dd><code>{{ e.trace or "—" }}</code></dd>
+    </dl>
+  </section>
+  <section class="panneau">
+    <h2>Étapes de la chaîne</h2>
+    {% if e.etapes %}
+    {% for et in e.etapes %}
+    <div class="etape">
+      <p><span class="badge {{ et.classe }}">{{ et.libelle }}</span> <strong>{{ et.num }}/5 · {{ et.nom }}</strong>
+         {% if et.statut != "non_execute" %}<span class="branche">· {{ et.duree_s }} s</span>{% endif %}</p>
+      {% if et.non_applicable and et.detail %}<p class="branche">{{ et.detail }}</p>{% endif %}
+      {% for c in et.constats %}
+      <div class="constat">
+        <p><code>{{ c.fichier }}{% if c.ligne %}:{{ c.ligne }}{% endif %}</code> règle <strong>{{ c.regle }}</strong></p>
+        {% if c.description %}<p>{{ c.description }}</p>{% endif %}
+        {% if c.correctif %}<p class="correctif">Comment corriger : {{ c.correctif }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    {% else %}<p class="vide">Aucune étape enregistrée pour cet événement.</p>{% endif %}
+  </section>
+  {% if e.fichiers %}
+  <section class="panneau"><h2>Fichiers concernés ({{ e.fichiers|length }})</h2>
+    <ul class="liste-fichiers">{% for f in e.fichiers %}<li><code>{{ f }}</code></li>{% endfor %}</ul></section>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+SecureGate : contrôle avant commit (étapes 3 à 5)
+SecureGate : chaîne de contrôles
+
+[3/5] Détection de secrets ........... ÉCHEC (code 20)
+
+      Fichier   : src/config.py (ligne 1)
+      Règle     : mot-de-passe-en-clair, secret écrit en clair dans le code
+      Correctif : Lire la valeur dans une variable d'environnement (os.environ).
+
+LIVRAISON BLOQUÉE
+  Étape bloquante      : 3/5 Détection de secrets
+  Étapes non exécutées : 1 (Tests fonctionnels), 2 (Démarrage de l'application), 4 (Analyse Bandit), 5 (Règles Semgrep)
+  Code de retour       : 20
+Serveur central : Serveur injoignable : événements gardés en attente.
+Traces : rapports/projets/boutique-api/2026-12-08_111230/
+
+COMMIT REFUSÉ par SecureGate (code 20).
+Corrigez le problème indiqué ci-dessus, puis recommencez.
+code=1

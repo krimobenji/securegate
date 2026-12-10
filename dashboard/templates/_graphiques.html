@@ -1,0 +1,46 @@
+<section class="panneau" aria-label="Évolution">
+  <h2>Évolution sur {{ a.colonnes|length }} jours</h2>
+  <svg class="histogramme" viewBox="0 0 560 122" role="img" aria-label="Nombre de contrôles par jour">
+    {% for c in a.colonnes %}
+    <g><title>{{ c.titre }}</title>
+      {% for s in c.segments %}<rect class="{{ s.classe }}" x="{{ c.x }}" y="{{ s.y }}" width="28" height="{{ s.hauteur }}"/>{% endfor %}
+      <text class="axe" x="{{ c.x + 14 }}" y="116" text-anchor="middle">{{ c.etiquette }}</text>
+    </g>
+    {% endfor %}
+  </svg>
+  <p class="legende-barres"><span class="pastille ok"></span> Accepté <span class="pastille ko"></span> Refusé <span class="pastille warn"></span> Sans contrôle</p>
+</section>
+
+<div class="deux-colonnes">
+  <section class="panneau" aria-label="Règles les plus fréquentes">
+    <h2>Défauts les plus fréquents</h2>
+    {% if a.regles %}
+    <ul class="classement">
+      {% for r in a.regles %}<li><span class="nom">{{ r.nom }}</span>
+        <svg class="barre" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="ko" x="0" y="0" width="{{ r.largeur }}" height="6"/></svg>
+        <span class="chiffres">{{ r.nombre }}</span></li>{% endfor %}
+    </ul>{% else %}<p class="vide">Aucun défaut détecté.</p>{% endif %}
+  </section>
+  <section class="panneau" aria-label="Étapes qui bloquent">
+    <h2>Étapes qui bloquent le plus</h2>
+    {% if a.etapes %}
+    <ul class="classement">
+      {% for r in a.etapes %}<li><span class="nom">{{ r.nom }}</span>
+        <svg class="barre" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="warn" x="0" y="0" width="{{ r.largeur }}" height="6"/></svg>
+        <span class="chiffres">{{ r.nombre }}</span></li>{% endfor %}
+    </ul>{% else %}<p class="vide">Aucun blocage.</p>{% endif %}
+  </section>
+</div>
+
+<div class="deux-colonnes">
+  {% for titre, lignes in (("Par développeur", a.auteurs), ("Par branche", a.branches)) %}
+  <section class="panneau" aria-label="{{ titre }}">
+    <h2>{{ titre }}</h2>
+    {% if lignes %}
+    <table>
+      <thead><tr><th>Nom</th><th>Contrôles</th><th>Refusés</th><th>Taux de refus</th></tr></thead>
+      <tbody>{% for l in lignes %}<tr><td>{{ l.nom }}</td><td class="num">{{ l.total }}</td><td class="num">{{ l.refuses }}</td><td class="num">{{ l.taux }} %</td></tr>{% endfor %}</tbody>
+    </table>{% else %}<p class="vide">Aucune donnée.</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>

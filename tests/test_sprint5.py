@@ -41,7 +41,7 @@ def depot(tmp_path):
     git(dossier, "config", "user.name", "Test")
     git(dossier, "config", "user.email", "test@example.com")
     shutil.copytree(RACINE / "hooks", dossier / "hooks")
-    for nom in ("pre-commit", "pre-push"):
+    for nom in ("pre-commit", "pre-push", "post-commit"):
         os.chmod(dossier / "hooks" / nom, 0o755)
     (dossier / "pipeline").mkdir()
     (dossier / "pipeline" / "devsecops.py").write_text(FAUSSE_CHAINE, encoding="utf-8")
@@ -93,7 +93,7 @@ def test_pre_commit_refuse_si_la_chaine_echoue(depot, code):
 
 def test_pre_commit_lance_les_etapes_3_a_5(depot):
     commiter(depot)
-    assert (depot / "args.txt").read_text(encoding="utf-8") == "--stages 3-5"
+    assert (depot / "args.txt").read_text(encoding="utf-8") == "--stages 3-5 --source pre-commit"
 
 
 # ---------- hooks : pre-push ----------
@@ -101,7 +101,7 @@ def test_pre_push_laisse_passer_une_livraison_saine(depot):
     fixer_code(depot, 0)
     assert pousser(depot).returncode == 0
     assert branche_distante_existe(depot)
-    assert (depot / "args.txt").read_text(encoding="utf-8") == ""
+    assert (depot / "args.txt").read_text(encoding="utf-8") == "--source pre-push"
 
 
 def test_pre_push_refuse_si_la_chaine_echoue(depot):

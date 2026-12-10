@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block rafraichissement %}{% if rafraichir %}<meta http-equiv="refresh" content="{{ delai }}">{% endif %}{% endblock %}
+{% block actualisation %}
+  <p class="actualisation">
+    Mis à jour à {{ heure }} ·
+    {% if rafraichir %}actualisation toutes les {{ delai }} s · <a href="{{ lien_pause }}">Mettre en pause</a>
+    {% else %}en pause · <a href="{{ lien_reprise }}">Reprendre</a>{% endif %}
+  </p>
+{% endblock %}
+{% block contenu %}
+  <section class="cartes" aria-label="Chiffres clés">
+    <div class="carte"><span class="valeur">{{ stats.total }}</span><span class="legende">Contrôles enregistrés</span></div>
+    <div class="carte ok"><span class="valeur">{{ stats.acceptes }}</span><span class="legende">Acceptés</span></div>
+    <div class="carte ko"><span class="valeur">{{ stats.refuses }}</span><span class="legende">Refusés</span></div>
+    <div class="carte warn"><span class="valeur">{{ stats.sans_controle }}</span><span class="legende">Sans contrôle (contournés)</span></div>
+    <div class="carte"><span class="valeur">{{ stats.taux_refus }} %</span><span class="legende">Taux de refus</span></div>
+  </section>
+
+  <section class="panneau" aria-label="Répartition par origine">
+    <h2>Répartition par origine</h2>
+    {% include "_origines.html" %}
+  </section>
+
+  <section class="panneau" aria-label="Événements">
+    <h2>Derniers événements</h2>
+    <form method="get" class="filtres">
+      <label>Origine
+        <select name="origine"><option value="">Toutes</option>
+          {% for cle, libelle in origines.items() %}<option value="{{ cle }}" {% if filtres.origine == cle %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label>Résultat
+        <select name="verdict"><option value="">Tous</option>
+          {% for cle, libelle in categories.items() %}<option value="{{ cle }}" {% if filtres.verdict == cle %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+        </select></label>
+      <label>Projet
+        <select name="projet"><option value="">Tous</option>
+          {% for p in projets %}<option value="{{ p }}" {% if filtres.projet == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select></label>
+      <label>Afficher
+        <select name="n">{% for v in (25, 50, 100, 200) %}<option value="{{ v }}" {% if filtres.n == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+      <button type="submit">Filtrer</button>
+      <a class="reinit" href="{{ url_for('accueil') }}">Réinitialiser</a>
+      <a class="reinit" href="{{ url_for('export_csv', origine=filtres.origine, verdict=filtres.verdict, projet=filtres.projet) }}">Exporter ce filtre (CSV)</a>
+    </form>
+    {% if lignes %}
+    <div class="defilement">
+    <table>
+      <thead><tr><th>N°</th><th>Date</th><th>Origine</th><th>Projet · branche</th><th>Auteur</th><th>Commit</th><th>Résultat</th><th>Code</th><th>Problème détecté</th></tr></thead>
+      <tbody>
+      {% for l in lignes %}
+        <tr>
+          <td class="num"><a href="{{ url_for('page_evenement', identifiant=l.id) }}">{{ l.id }}</a></td>
+          <td class="date">{{ l.date }}</td>
+          <td><span class="origine">{{ l.origine }}</span></td>
+          <td>{{ l.projet }}{% if l.branche %} · <span class="branche">{{ l.branche }}</span>{% endif %}</td>
+          <td>{{ l.auteur }}{% if l.emetteur and l.emetteur != l.auteur %}<br><small class="branche">via {{ l.emetteur }}</small>{% endif %}</td>
+          <td>{% if l.commit %}<code>{{ l.commit }}</code> {% endif %}{{ l.message }}</td>
+          <td><span class="badge {{ l.classe }}">{{ l.verdict }}</span></td>
+          <td class="num">{{ l.code }}</td>
+          <td class="probleme">{{ l.probleme }} <a href="{{ url_for('page_evenement', identifiant=l.id) }}">détails</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="vide">Aucun contrôle ne correspond à ces filtres. Faites un commit ou lancez <code>make pipeline</code> : il apparaîtra ici.</p>{% endif %}
+  </section>
+{% endblock %}

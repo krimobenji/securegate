@@ -1,0 +1,7 @@
+#!/bin/sh
+# Commande « securegate » : lance pipeline/cli.py avec l'environnement de SecureGate.
+LIEN="$0"
+[ -L "$LIEN" ] && LIEN="$(readlink -f "$LIEN")"
+MOTEUR="$(cd "$(dirname "$LIEN")/.." && pwd)"
+if [ -x "$MOTEUR/.venv/bin/python" ]; then PY="$MOTEUR/.venv/bin/python"; else PY=python3; fi
+exec "$PY" "$MOTEUR/pipeline/cli.py" "$@"

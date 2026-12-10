@@ -1,0 +1,7 @@
+python3 pipeline/journal.py lister -n 10
+  N°  Date                 Origine     Verdict        Code  Branche         Détail
+   5  2026-12-05 16:03:55  pre-commit  NON_CONTROLE         dashboard       test contournement
+   4  2026-12-05 16:02:30  pre-commit  BLOQUEE          20  dashboard       1 fichier(s) ; bloqué à 3/5 Détection de secrets
+   3  2026-12-05 16:01:13  pre-push    AUTORISEE         0  dashboard       feat: journal des controles (commits, pushs, contournements)
+   2  2026-12-05 16:00:58  pre-commit  PARTIEL           0  dashboard       feat: journal des controles (commits, pushs, contournements)
+   1  2026-12-05 15:56:07  manuel      AUTORISEE         0  dashboard       Merge pull request #4 from krimobenji/sprint5
