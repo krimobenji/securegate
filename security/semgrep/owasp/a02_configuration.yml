@@ -1,0 +1,59 @@
+rules:
+  - id: securegate-owasp-a02-debug-actif
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Mode debug activé : en cas d'erreur, le serveur affiche le code source et permet d'exécuter des commandes.
+      Ne jamais activer debug hors du poste du développeur ; lire l'option depuis l'environnement.
+    metadata: {owasp: A02}
+    pattern-either:
+      - pattern: $APP.run(..., debug=True, ...)
+      - pattern: $APP.debug = True
+      - pattern: $APP.config["DEBUG"] = True
+      - pattern: $APP.config.update(..., DEBUG=True, ...)
+
+  - id: securegate-owasp-a02-cle-secrete-en-dur
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Clé secrète de l'application écrite dans le code : toute personne qui lit le dépôt peut falsifier les sessions.
+      Lire la clé depuis une variable d'environnement (os.environ["SECRET_KEY"]).
+    metadata: {owasp: A02}
+    pattern-either:
+      - pattern: $APP.secret_key = "..."
+      - pattern: $APP.config["SECRET_KEY"] = "..."
+      - pattern: $APP.config.update(..., SECRET_KEY="...", ...)
+
+  - id: securegate-owasp-a02-cookie-non-protege
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Cookie de session sans protection (Secure ou HttpOnly désactivé) : il peut être volé par un script ou
+      intercepté sur un réseau non chiffré. Activer Secure, HttpOnly et SameSite.
+    metadata: {owasp: A02}
+    pattern-either:
+      - pattern: $APP.config["SESSION_COOKIE_SECURE"] = False
+      - pattern: $APP.config["SESSION_COOKIE_HTTPONLY"] = False
+      - pattern: $R.set_cookie(..., secure=False, ...)
+      - pattern: $R.set_cookie(..., httponly=False, ...)
+
+  - id: securegate-owasp-a02-cors-ouvert
+    languages: [python]
+    severity: WARNING
+    message: >-
+      N'importe quel site web peut appeler cette API depuis le navigateur d'un utilisateur (CORS ouvert à tous).
+      Lister les origines autorisées au lieu de « * ».
+    metadata: {owasp: A02}
+    pattern-either:
+      - pattern: CORS($APP)
+      - pattern: CORS($APP, ..., origins="*", ...)
+      - pattern: $R.headers["Access-Control-Allow-Origin"] = "*"
+      - pattern: $R.headers.add("Access-Control-Allow-Origin", "*")
+
+  - id: securegate-owasp-a02-hotes-autorises-ouverts
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Tous les noms d'hôte sont acceptés (ALLOWED_HOSTS = ["*"]) : attaques par en-tête Host. Lister les hôtes réels.
+    metadata: {owasp: A02}
+    pattern: ALLOWED_HOSTS = ["*"]

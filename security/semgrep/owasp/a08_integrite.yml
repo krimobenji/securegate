@@ -1,0 +1,53 @@
+rules:
+  - id: securegate-owasp-a08-deserialisation-dangereuse
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Désérialisation d'objets Python (pickle, marshal, dill, jsonpickle) : un fichier ou message piégé exécute du code.
+      Utiliser JSON pour échanger des données.
+    metadata: {owasp: A08}
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: cPickle.loads(...)
+      - pattern: dill.loads(...)
+      - pattern: dill.load(...)
+      - pattern: marshal.loads(...)
+      - pattern: marshal.load(...)
+      - pattern: jsonpickle.decode(...)
+      - pattern: $F.read_pickle(...)
+
+  - id: securegate-owasp-a08-yaml-non-sur
+    languages: [python]
+    severity: ERROR
+    message: >-
+      yaml.load sans chargeur sûr : un fichier YAML piégé exécute du code. Utiliser yaml.safe_load.
+    metadata: {owasp: A08}
+    pattern-either:
+      - pattern: yaml.load($X)
+      - pattern: yaml.load($X, Loader=yaml.Loader)
+      - pattern: yaml.load($X, Loader=yaml.UnsafeLoader)
+      - pattern: yaml.load($X, Loader=yaml.FullLoader)
+      - pattern: yaml.unsafe_load(...)
+
+  - id: securegate-owasp-a08-code-telecharge-execute
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Du contenu téléchargé sur le réseau est exécuté ou désérialisé sans vérification d'intégrité (signature ou empreinte).
+      Ne jamais exécuter ce qui vient d'Internet ; vérifier une empreinte SHA-256 avant usage.
+    metadata: {owasp: A08}
+    mode: taint
+    pattern-sources:
+      - pattern: requests.$F(...)
+      - pattern: urllib.request.urlopen(...)
+      - pattern: httpx.$F(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: eval($Q)
+              - pattern: exec($Q)
+              - pattern: compile($Q, ...)
+              - pattern: pickle.loads($Q)
+              - pattern: marshal.loads($Q)
+          - focus-metavariable: $Q

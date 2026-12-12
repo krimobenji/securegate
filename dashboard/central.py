@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 from pipeline import journal
+from security import owasp as catalogue
 
 PREFIXE_JETON = "sg_"
 LOT_MAX = 200
@@ -134,7 +135,8 @@ def nettoyer_constat(c):
         raise ValueError("constat invalide")
     return {"fichier": texte(c.get("fichier") or "", 300), "ligne": entier(c.get("ligne")),
             "regle": texte(c.get("regle") or "", 200), "description": texte(c.get("description") or "", 500),
-            "correctif": texte(c.get("correctif") or "", 500), "gravite": texte(c.get("gravite") or "", 50)}
+            "correctif": texte(c.get("correctif") or "", 500), "gravite": texte(c.get("gravite") or "", 50),
+            "owasp": c["owasp"] if catalogue.code_valide(c.get("owasp")) else ""}
 
 
 def nettoyer_etape(e):
@@ -150,6 +152,11 @@ def nettoyer_etape(e):
         etape["detail"] = texte(e["detail"], 2000)
     if e.get("non_applicable") is True:
         etape["non_applicable"] = True
+    avertissements = e.get("avertissements") or []
+    if not isinstance(avertissements, list) or len(avertissements) > 100:
+        raise ValueError("trop d'avertissements")
+    if avertissements:
+        etape["avertissements"] = [nettoyer_constat(c) for c in avertissements]
     return etape
 
 

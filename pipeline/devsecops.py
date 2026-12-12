@@ -13,19 +13,24 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+RACINE = Path(__file__).resolve().parent.parent  # le moteur SecureGate (règles, scripts)
+if str(RACINE) not in sys.path:
+    sys.path.append(str(RACINE))  # permet « import security » même quand ce fichier est lancé comme script
+
 try:
     from pipeline import journal, projet, synchro
 except ImportError:  # lancé comme script : le dossier pipeline/ est dans le chemin
     import journal
     import projet
     import synchro
-
-RACINE = Path(__file__).resolve().parent.parent  # le moteur SecureGate (règles, scripts)
+from security import dependances
+from security import owasp as catalogue
 CIBLE = RACINE                                   # le projet contrôlé (par défaut : SecureGate lui-même)
 CONFIG = None                                    # configuration du projet contrôlé (None = mode historique)
 PY = sys.executable
 NB_ETAPES = 5
 MAX_CONSTATS = 5
+MAX_AVERTISSEMENTS = 5
 
 CORRECTIFS = {
     "B608": "Utiliser une requête paramétrée : mettre des « ? » dans la requête et passer les valeurs à part.",
@@ -38,9 +43,10 @@ CORRECTIFS = {
 # --------------------------------------------------------------------------
 # Constats : une alerte = fichier, ligne, règle, description, correctif
 # --------------------------------------------------------------------------
-def constat(fichier, ligne, regle, description, correctif, gravite=""):
+def constat(fichier, ligne, regle, description, correctif, gravite="", owasp=""):
     return {"fichier": fichier, "ligne": ligne, "regle": regle,
-            "description": description, "correctif": correctif, "gravite": gravite}
+            "description": description, "correctif": correctif, "gravite": gravite,
+            "owasp": owasp or catalogue.categorie_de(regle)}
 
 
 def chemin_relatif(chemin):
@@ -97,6 +103,9 @@ def analyser_bandit(sortie, erreurs=""):
             for r in resultats]
 
 
+GRAVITES_SEMGREP = {"ERROR": "Haute", "WARNING": "Moyenne", "INFO": "Faible"}
+
+
 def analyser_semgrep(sortie, erreurs=""):
     try:
         resultats = json.loads(sortie).get("results", [])
@@ -106,8 +115,10 @@ def analyser_semgrep(sortie, erreurs=""):
     for r in resultats:
         regle = r["check_id"].split(".")[-1]
         message = " ".join(r["extra"]["message"].split())
+        gravite = GRAVITES_SEMGREP.get(r["extra"].get("severity", "ERROR"), "Haute")
         constats.append(constat(chemin_relatif(r["path"]), r["start"]["line"], regle, message,
-                                CORRECTIFS.get(regle, message), "Erreur"))
+                                CORRECTIFS.get(regle, message), gravite,
+                                catalogue.categorie_de(regle, r["extra"].get("metadata"))))
     return constats
 
 
@@ -194,8 +205,8 @@ def etapes():
     sources = sources_controlees()
     commande_semgrep = None
     if semgrep:
-        commande_semgrep = [semgrep, "--config", str(RACINE / "security" / "semgrep" / "rules.yml"), "--metrics=off",
-                            "--disable-version-check", "--error", "--quiet", "--json", *sources]
+        commande_semgrep = [semgrep, "--config", str(RACINE / "security" / "semgrep"), "--metrics=off",
+                            "--disable-version-check", "--quiet", "--json", *sources]
     if CONFIG is None:  # SecureGate se contrôle lui-même : comportement historique
         tests = {"cmd": [PY, "-m", "pytest", "-q", "--cov=app", "--cov-fail-under=80"], "non_applicable": None}
         demarrage = {"non_applicable": None}
@@ -211,7 +222,7 @@ def etapes():
         {"num": 4, "nom": "Analyse Bandit", "code": 30, "analyse": analyser_bandit,
          "cmd": [PY, "-m", "bandit", "-r", *sources, "-ll", "-q", "-f", "json"]},
         {"num": 5, "nom": "Règles Semgrep", "code": 40, "analyse": analyser_semgrep,
-         "cmd": commande_semgrep},
+         "cmd": commande_semgrep, "owasp": True},
     ]
 
 
@@ -246,10 +257,56 @@ def executer(etape):
     if etape["cmd"] is None:
         return {"statut": "env", "constats": [], "detail": "Outil introuvable : lancez « make setup »."}
     r = subprocess.run(etape["cmd"], capture_output=True, text=True, cwd=CIBLE)
+    if etape.get("owasp"):
+        return resultat_owasp(r)
     if r.returncode == 0:
         return {"statut": "ok", "constats": [], "detail": ""}
     return {"statut": "echec", "constats": etape["analyse"](r.stdout, r.stderr),
             "detail": (r.stdout + r.stderr).strip()}
+
+
+def reglages_owasp():
+    """(niveau qui bloque, règles ignorées) : lus dans securegate.json, valeurs prudentes sinon."""
+    if CONFIG and CONFIG.get("owasp"):
+        return CONFIG["owasp"]["niveau"], set(CONFIG["owasp"]["ignorer"])
+    return projet.NIVEAU_OWASP_DEFAUT, set()
+
+
+def separer_par_gravite(constats):
+    """(bloquants, avertissements) : « haute » bloque toujours ; « moyenne » bloque si le niveau est « moyenne »."""
+    niveau, ignorees = reglages_owasp()
+    gardes = [c for c in constats if c["regle"] not in ignorees]
+    bloque = ("Haute", "Moyenne") if niveau == "moyenne" else ("Haute",)
+    return ([c for c in gardes if c["gravite"] in bloque], [c for c in gardes if c["gravite"] not in bloque])
+
+
+def resultat_owasp(r):
+    """Étape 5 : règles Semgrep (dont les règles OWASP) puis contrôles des dépendances et du modèle de menaces."""
+    try:
+        donnees = json.loads(r.stdout)
+    except ValueError:
+        donnees = None
+    if r.returncode not in (0, 1) or donnees is None:
+        texte = (r.stderr or r.stdout).strip() or "Semgrep s'est arrêté sans message"
+        return {"statut": "echec", "detail": texte, "avertissements": [], "constats": [constat(
+            "security/semgrep", None, "semgrep-erreur", "Semgrep n'a pas pu appliquer les règles : " + extrait(texte, 3).strip(),
+            "Corriger le fichier de règles indiqué (« semgrep --validate --config security/semgrep »).", "Haute")]}
+    bloquants, avertissements = separer_par_gravite(analyser_semgrep(r.stdout) + dependances.controler(CIBLE))
+    resume = "%d alerte(s) bloquante(s), %d avertissement(s)" % (len(bloquants), len(avertissements))
+    return {"statut": "echec" if bloquants else "ok", "constats": bloquants, "avertissements": avertissements,
+            "detail": resume if bloquants else ""}
+
+
+def afficher_avertissements(resultat):
+    avertissements = resultat.get("avertissements") or []
+    for c in avertissements[:MAX_AVERTISSEMENTS]:
+        lieu = c["fichier"] + (" (ligne %d)" % c["ligne"] if c["ligne"] else "")
+        print("      Avertissement : %s, règle %s" % (lieu, c["regle"]))
+        if c.get("owasp"):
+            print("        OWASP     : %s" % catalogue.libelle(c["owasp"]))
+        print("        Correctif : %s" % c["correctif"])
+    if len(avertissements) > MAX_AVERTISSEMENTS:
+        print("      … et %d autre(s) avertissement(s)." % (len(avertissements) - MAX_AVERTISSEMENTS))
 
 
 def afficher_constats(resultat):
@@ -264,6 +321,8 @@ def afficher_constats(resultat):
         print("")
         print("      Fichier   : %s" % lieu)
         print("      Règle     : %s, %s" % (c["regle"], c["description"]))
+        if c.get("owasp"):
+            print("      OWASP     : %s" % catalogue.libelle(c["owasp"]))
         if c["gravite"]:
             print("      Gravité   : %s" % c["gravite"])
         print("      Correctif : %s" % c["correctif"])
@@ -481,7 +540,8 @@ def lancer_chaine(selection, keep_going=False, strict=False):
         titre = ("[%d/%d] %s " % (etape["num"], NB_ETAPES, etape["nom"])).ljust(38, ".")
         enreg = bilan["etapes"][index]
         enreg.update(statut=resultat["statut"], duree_s=round(duree, 2),
-                     constats=resultat["constats"], detail=resultat["detail"])
+                     constats=resultat["constats"], detail=resultat["detail"],
+                     avertissements=resultat.get("avertissements", []))
         if resultat["statut"] == "ok":
             if resultat.get("non_applicable"):
                 enreg["non_applicable"] = True
@@ -489,6 +549,7 @@ def lancer_chaine(selection, keep_going=False, strict=False):
                 print("      %s" % resultat["detail"])
             else:
                 print("%s OK (%.1f s)" % (titre, duree))
+            afficher_avertissements(resultat)
             continue
         code = 2 if resultat["statut"] == "env" else etape["code"]
         enreg["code"] = code
@@ -496,15 +557,19 @@ def lancer_chaine(selection, keep_going=False, strict=False):
         bilan["echecs"].append("%d/%d %s" % (etape["num"], NB_ETAPES, etape["nom"]))
         print("%s %s" % (titre, "ENVIRONNEMENT" if code == 2 else "ÉCHEC (code %d)" % code))
         afficher_constats(resultat)
+        afficher_avertissements(resultat)
         if not keep_going:
             break
 
     if not codes:
         ignorees = [str(e["num"]) for e in bilan["etapes"] if e.get("non_applicable")]
+        nb_avertissements = sum(len(e.get("avertissements") or []) for e in bilan["etapes"])
         if len(selection) == NB_ETAPES:
             print("\nLIVRAISON AUTORISÉE")
             if ignorees:
                 print("  Attention : étape(s) %s non applicable(s), donc non vérifiée(s)." % ", ".join(ignorees))
+            if nb_avertissements:
+                print("  %d avertissement(s) OWASP : ils n'empêchent pas la livraison, mais sont à traiter." % nb_avertissements)
         else:
             bilan["verdict"] = "PARTIEL"
             print("\nCONTRÔLE PARTIEL RÉUSSI : étapes %s" % ", ".join(str(n) for n in selection))
@@ -570,6 +635,7 @@ def main(argv=None):
         journal.enregistrer(base_journal, evenement)
     except Exception as erreur:  # le journal ne doit jamais changer le verdict de la chaîne
         print("ATTENTION : événement non enregistré dans le journal (%s)" % erreur)
+    # nosemgrep: securegate-owasp-a10-erreur-avalee (voulu : le réseau ne doit jamais changer le verdict)
     try:  # envoi au serveur central : une panne réseau ne change jamais le verdict
         envoi = synchro.envoyer(base_journal)
         if envoi["etat"] in ("injoignable", "refuse", "erreur"):

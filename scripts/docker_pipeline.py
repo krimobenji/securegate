@@ -17,6 +17,7 @@ def extraire_evenement(sortie):
     evenement, lignes = None, []
     for ligne in sortie.splitlines():
         if ligne.startswith(journal.MARQUEUR):
+            # nosemgrep: securegate-owasp-a10-erreur-avalee (voulu : une ligne illisible est simplement ignorée)
             try:
                 evenement = json.loads(ligne[len(journal.MARQUEUR):])
             except ValueError:

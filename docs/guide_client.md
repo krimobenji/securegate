@@ -69,6 +69,21 @@ suivant apparaît (injection SQL, code 30). Le projet `projet-sain` est autoris�
 
 `{python}` est l'interpréteur du projet (son `.venv` s'il existe) et `{port}` un port libre choisi par SecureGate.
 
+## Contrôles OWASP : ce qui bloque, ce qui avertit
+
+L'étape 5 range chaque alerte dans une catégorie de l'OWASP Top 10 (2025) et affiche la ligne `OWASP : A05:2025 Injection`.
+
+- Les alertes de gravité **haute** (ex. `debug=True`, injection, `pickle`) **bloquent** la livraison.
+- Les alertes de gravité **moyenne** (ex. dépendance sans version exacte, erreur avalée) s'affichent en **avertissements** et ne bloquent pas.
+- Pour tout bloquer, ou écarter une règle qui se trompe, éditez `securegate.json` et commitez-le (toute l'équipe applique la même règle) :
+
+```json
+"owasp": {"niveau": "moyenne", "ignorer": ["securegate-owasp-a10-erreur-avalee"]}
+```
+
+- Pour une seule ligne assumée, écrivez au-dessus : `# nosemgrep: securegate-owasp-a10-erreur-avalee (raison)`.
+- Ajoutez `docs/modele_menaces.md` (les données à protéger, les attaquants possibles, les protections) pour supprimer l'avertissement A06.
+
 ## Étapes non applicables
 
 Sans tests ou sans commande de démarrage, les étapes 1 et 2 sont affichées **« NON APPLICABLE »** : elles n'ont pas été

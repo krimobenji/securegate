@@ -1,0 +1,91 @@
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. NON APPLICABLE
+      aucun test configuré (clé « tests » de securegate.json) : étape non vérifiée
+[2/5] Démarrage de l'application ..... NON APPLICABLE
+      aucune commande de démarrage configurée (clé « demarrage » de securegate.json)
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. ÉCHEC (code 30)
+
+      Fichier   : src/vitrine/app.py (ligne 31)
+      Règle     : B608, Possible SQL injection vector through string-based query construction.
+      OWASP     : A05:2025 Injection
+      Gravité   : Medium
+      Correctif : Utiliser une requête paramétrée : mettre des « ? » dans la requête et passer les valeurs à part.
+
+      Fichier   : src/vitrine/app.py (ligne 35)
+      Règle     : B324, Use of weak MD5 hash for security. Consider usedforsecurity=False
+      OWASP     : A04:2025 Défaillances cryptographiques
+      Gravité   : High
+      Correctif : Remplacer MD5 par PBKDF2 avec un sel (hashlib.pbkdf2_hmac).
+
+      Fichier   : src/vitrine/app.py (ligne 44)
+      Règle     : B501, Call to requests with verify=False disabling SSL certificate checks, security issue.
+      OWASP     : A04:2025 Défaillances cryptographiques
+      Gravité   : High
+      Correctif : Voir https://bandit.readthedocs.io/en/1.9.4/plugins/b501_request_with_no_cert_validation.html
+
+      Fichier   : src/vitrine/app.py (ligne 54)
+      Règle     : B301, Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.
+      OWASP     : A08:2025 Défaillances d'intégrité des logiciels et des données
+      Gravité   : Medium
+      Correctif : Voir https://bandit.readthedocs.io/en/1.9.4/blacklists/blacklist_calls.html#b301-pickle
+
+      Fichier   : src/vitrine/app.py (ligne 70)
+      Règle     : B201, A Flask app appears to be run with debug=True, which exposes the Werkzeug debugger and allows the execution of arbitrary code.
+      OWASP     : A02:2025 Mauvaise configuration de sécurité
+      Gravité   : High
+      Correctif : Voir https://bandit.readthedocs.io/en/1.9.4/plugins/b201_flask_debug_true.html
+
+[5/5] Règles Semgrep ................. ÉCHEC (code 40)
+
+      Fichier   : src/vitrine/app.py (ligne 15)
+      Règle     : securegate-owasp-a02-cle-secrete-en-dur, Clé secrète de l'application écrite dans le code : toute personne qui lit le dépôt peut falsifier les sessions. Lire la clé depuis une variable d'environnement (os.environ["SECRET_KEY"]).
+      OWASP     : A02:2025 Mauvaise configuration de sécurité
+      Gravité   : Haute
+      Correctif : Clé secrète de l'application écrite dans le code : toute personne qui lit le dépôt peut falsifier les sessions. Lire la clé depuis une variable d'environnement (os.environ["SECRET_KEY"]).
+
+      Fichier   : src/vitrine/app.py (ligne 20)
+      Règle     : securegate-owasp-a01-chemin-fichier-fourni-par-utilisateur, Une donnée reçue de l'utilisateur sert de chemin de fichier : avec « ../../etc/passwd » il peut lire ou effacer n'importe quel fichier. Utiliser werkzeug.utils.secure_filename ou send_from_directory.
+      OWASP     : A01:2025 Contrôle d'accès défaillant
+      Gravité   : Haute
+      Correctif : Une donnée reçue de l'utilisateur sert de chemin de fichier : avec « ../../etc/passwd » il peut lire ou effacer n'importe quel fichier. Utiliser werkzeug.utils.secure_filename ou send_from_directory.
+
+      Fichier   : src/vitrine/app.py (ligne 26)
+      Règle     : securegate-owasp-a01-redirection-ouverte, Redirection vers une adresse fournie par l'utilisateur : un lien piégé peut renvoyer la victime vers un site pirate. Rediriger seulement vers une adresse interne (url_for) ou une liste autorisée.
+      OWASP     : A01:2025 Contrôle d'accès défaillant
+      Gravité   : Haute
+      Correctif : Redirection vers une adresse fournie par l'utilisateur : un lien piégé peut renvoyer la victime vers un site pirate. Rediriger seulement vers une adresse interne (url_for) ou une liste autorisée.
+
+      Fichier   : src/vitrine/app.py (ligne 31)
+      Règle     : securegate-sql-concatenation, Requête SQL construite par concaténation ou formatage : utiliser une requête paramétrée avec des « ? » et passer les valeurs à part.
+      OWASP     : A05:2025 Injection
+      Gravité   : Haute
+      Correctif : Utiliser une requête paramétrée : mettre des « ? » dans la requête et passer les valeurs à part.
+
+      Fichier   : src/vitrine/app.py (ligne 35)
+      Règle     : securegate-owasp-a04-hachage-mot-de-passe, Mot de passe haché avec un algorithme rapide et sans sel (MD5, SHA-1, SHA-256 direct) : trop facile à casser. Utiliser hashlib.pbkdf2_hmac avec un sel, ou werkzeug.security.generate_password_hash.
+      OWASP     : A04:2025 Défaillances cryptographiques
+      Gravité   : Haute
+      Correctif : Mot de passe haché avec un algorithme rapide et sans sel (MD5, SHA-1, SHA-256 direct) : trop facile à casser. Utiliser hashlib.pbkdf2_hmac avec un sel, ou werkzeug.security.generate_password_hash.
+
+      … et 7 autre(s) problème(s).
+
+      Avertissement : src/vitrine/app.py (ligne 18), règle securegate-owasp-a01-route-sensible-sans-authentification
+        OWASP     : A01:2025 Contrôle d'accès défaillant
+        Correctif : Route d'administration ou de suppression sans contrôle d'authentification visible (décorateur de type login_required). Vérifier qui peut l'appeler.
+      Avertissement : requirements.txt (ligne 1), règle securegate-owasp-a03-dependance-non-epinglee
+        OWASP     : A03:2025 Défaillances de la chaîne d'approvisionnement logicielle
+        Correctif : Écrire la version exacte (par exemple flask==3.1.3).
+      Avertissement : requirements.txt (ligne 2), règle securegate-owasp-a03-dependance-non-epinglee
+        OWASP     : A03:2025 Défaillances de la chaîne d'approvisionnement logicielle
+        Correctif : Écrire la version exacte (par exemple flask==3.1.3).
+      Avertissement : docs/modele_menaces.md, règle securegate-owasp-a06-modele-de-menaces-absent
+        OWASP     : A06:2025 Conception non sécurisée
+        Correctif : Créer docs/modele_menaces.md : les données à protéger, les attaquants possibles, les protections prévues.
+LIVRAISON BLOQUÉE
+  Étapes en échec      : 4/5 Analyse Bandit ; 5/5 Règles Semgrep
+  Étapes non exécutées : aucune
+  Code de retour       : 30 (premier échec)
+Serveur central : Serveur injoignable : événements gardés en attente.
+Traces : rapports/projets/exemple-owasp/2026-12-12_154708/

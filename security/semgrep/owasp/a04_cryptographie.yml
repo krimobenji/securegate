@@ -1,0 +1,81 @@
+rules:
+  - id: securegate-owasp-a04-hachage-mot-de-passe
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Mot de passe haché avec un algorithme rapide et sans sel (MD5, SHA-1, SHA-256 direct) : trop facile à casser.
+      Utiliser hashlib.pbkdf2_hmac avec un sel, ou werkzeug.security.generate_password_hash.
+    metadata: {owasp: A04}
+    patterns:
+      - pattern-either:
+          - pattern: hashlib.$H($PW.encode(...))
+          - pattern: hashlib.$H($PW)
+      - metavariable-regex:
+          metavariable: $H
+          regex: ^(md5|sha1|sha224|sha256)$
+      - metavariable-regex:
+          metavariable: $PW
+          regex: (?i)^(.*[._])?(password|passwd|pwd|mot_de_passe|mdp)$
+
+  - id: securegate-owasp-a04-aleatoire-non-sur
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Secret (jeton, clé, mot de passe, sel) fabriqué avec le module random, qui est prévisible.
+      Utiliser le module secrets (secrets.token_urlsafe, secrets.choice).
+    metadata: {owasp: A04}
+    patterns:
+      - pattern-either:
+          - pattern: $V = random.$F(...)
+          - pattern: $V = $SEP.join(random.$F(...) for $X in ...)
+      - metavariable-regex:
+          metavariable: $V
+          regex: (?i)^(.*[._])?(.*(token|secret|password|passwd|salt|otp|nonce|apikey|api_key|session|csrf).*)$
+
+  - id: securegate-owasp-a04-chiffrement-obsolete
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Algorithme ou mode de chiffrement obsolète (DES, RC4, mode ECB). Utiliser AES en mode GCM
+      (bibliothèque cryptography : AESGCM) ou Fernet.
+    metadata: {owasp: A04}
+    pattern-either:
+      - pattern: $M.new($K, $M2.MODE_ECB, ...)
+      - pattern: DES.new(...)
+      - pattern: ARC4.new(...)
+      - pattern: ARC2.new(...)
+      - pattern: Blowfish.new(...)
+      - pattern: modes.ECB()
+
+  - id: securegate-owasp-a04-tls-desactive
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Vérification du certificat TLS désactivée ou protocole obsolète : la connexion peut être espionnée ou truquée.
+      Laisser la vérification active (verify=True) et utiliser ssl.create_default_context().
+    metadata: {owasp: A04}
+    pattern-either:
+      - pattern: requests.$F(..., verify=False, ...)
+      - pattern: httpx.$F(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: $CTX.verify_mode = ssl.CERT_NONE
+      - pattern: $CTX.check_hostname = False
+      - pattern: ssl.PROTOCOL_SSLv2
+      - pattern: ssl.PROTOCOL_SSLv3
+      - pattern: ssl.PROTOCOL_TLSv1
+      - pattern: ssl.PROTOCOL_TLSv1_1
+
+  - id: securegate-owasp-a04-transmission-en-clair
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Appel vers une adresse http:// (non chiffrée) : les données circulent en clair. Utiliser https://.
+    metadata: {owasp: A04}
+    patterns:
+      - pattern-either:
+          - pattern: requests.$F($URL, ...)
+          - pattern: urllib.request.urlopen($URL, ...)
+          - pattern: urllib.request.urlretrieve($URL, ...)
+      - metavariable-regex:
+          metavariable: $URL
+          regex: ^["']http://(?!localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])

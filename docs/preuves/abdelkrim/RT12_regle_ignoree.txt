@@ -1,0 +1,26 @@
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. OK (0.2 s)
+[2/5] Démarrage de l'application ..... NON APPLICABLE
+      aucune commande de démarrage configurée (clé « demarrage » de securegate.json)
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.1 s)
+[5/5] Règles Semgrep ................. OK (2.3 s)
+
+LIVRAISON AUTORISÉE
+  Attention : étape(s) 2 non applicable(s), donc non vérifiée(s).
+Serveur central : Serveur injoignable : événements gardés en attente.
+Traces : rapports/projets/exemple-sain/2026-12-12_154917/
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. OK (0.2 s)
+[2/5] Démarrage de l'application ..... NON APPLICABLE
+      aucune commande de démarrage configurée (clé « demarrage » de securegate.json)
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.1 s)
+[5/5] Règles Semgrep ................. OK (2.4 s)
+
+LIVRAISON AUTORISÉE
+  Attention : étape(s) 2 non applicable(s), donc non vérifiée(s).
+Serveur central : Serveur injoignable : événements gardés en attente.
+Traces : rapports/projets/exemple-sain/2026-12-12_154932/
