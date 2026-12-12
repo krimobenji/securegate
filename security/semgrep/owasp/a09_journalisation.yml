@@ -1,0 +1,34 @@
+rules:
+  - id: securegate-owasp-a09-secret-dans-journal
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Un mot de passe, un jeton ou une clé est écrit dans un journal ou à l'écran : il restera lisible dans les fichiers
+      de logs. Ne jamais journaliser un secret ; journaliser seulement l'identifiant de l'utilisateur.
+    metadata: {owasp: A09}
+    patterns:
+      - pattern-either:
+          - pattern: print(..., $V, ...)
+          - pattern: print(..., f"...{$V}...", ...)
+          - patterns:
+              - pattern-either:
+                  - pattern: $LOG.$M(..., $V, ...)
+                  - pattern: $LOG.$M(..., f"...{$V}...", ...)
+              - metavariable-regex:
+                  metavariable: $LOG
+                  regex: ^((app|current_app|self)\.)?(log|logger|logging|_log|_logger|LOG|LOGGER)$
+      - metavariable-regex:
+          metavariable: $V
+          regex: (?i)^(.*[._])?(password|passwd|pwd|mot_de_passe|token|secret|api_?key)$
+      - focus-metavariable: $V
+
+  - id: securegate-owasp-a09-journalisation-desactivee
+    languages: [python]
+    severity: WARNING
+    message: >-
+      La journalisation est désactivée : en cas d'attaque, aucune trace ne permettra de comprendre ce qui s'est passé.
+    metadata: {owasp: A09}
+    pattern-either:
+      - pattern: logging.disable(...)
+      - pattern: $LOG.disabled = True
+      - pattern: $LOG.setLevel(logging.CRITICAL)

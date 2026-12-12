@@ -1,0 +1,70 @@
+rules:
+  - id: securegate-owasp-a10-detail-technique-expose
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Le détail technique d'une erreur (trace, chemin de fichiers, requête SQL) est renvoyé à l'utilisateur : il aide
+      un attaquant. Journaliser l'erreur côté serveur et renvoyer un message générique.
+    metadata: {owasp: A10}
+    patterns:
+      - pattern-inside: return ...
+      - pattern-either:
+          - pattern: traceback.format_exc()
+          - pattern: traceback.format_exception(...)
+          - patterns:
+              - pattern-either:
+                  - pattern: str($E)
+                  - pattern: repr($E)
+              - metavariable-regex:
+                  metavariable: $E
+                  regex: ^(e|ex|exc|err|error|exception)$
+
+  - id: securegate-owasp-a10-erreur-avalee
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Erreur capturée puis ignorée sans trace : un problème (ou une attaque) passe inaperçu et le programme continue
+      dans un état incertain. Journaliser l'erreur (logging.exception) ou la laisser remonter.
+    metadata: {owasp: A10}
+    pattern-either:
+      - pattern: |
+          try:
+              ...
+          except:
+              pass
+      - pattern: |
+          try:
+              ...
+          except $E:
+              pass
+      - pattern: |
+          try:
+              ...
+          except $E as $X:
+              pass
+
+  - id: securegate-owasp-a10-capture-generale-nue
+    languages: [python]
+    severity: WARNING
+    message: >-
+      « except: » sans type attrape tout, y compris l'arrêt du programme. Nommer les erreurs attendues
+      (par exemple except ValueError).
+    metadata: {owasp: A10}
+    pattern: |
+      try:
+          ...
+      except:
+          ...
+
+  - id: securegate-owasp-a10-echec-ouvert
+    languages: [python]
+    severity: WARNING
+    message: >-
+      En cas d'erreur, la fonction répond « vrai » (accès accordé, contrôle réussi) : l'échec doit refuser, pas autoriser.
+      Retourner False ou lever l'erreur.
+    metadata: {owasp: A10}
+    pattern: |
+      try:
+          ...
+      except $E:
+          return True

@@ -1,0 +1,38 @@
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. OK (0.3 s)
+[2/5] Démarrage de l'application ..... NON APPLICABLE
+      aucune commande de démarrage configurée (clé « demarrage » de securegate.json)
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.2 s)
+[5/5] Règles Semgrep ................. OK (3.1 s)
+      Avertissement : src/boutique/util.py (ligne 2), règle securegate-owasp-a10-erreur-avalee
+        OWASP     : A10:2025 Mauvaise gestion des conditions exceptionnelles
+        Correctif : Erreur capturée puis ignorée sans trace : un problème (ou une attaque) passe inaperçu et le programme continue dans un état incertain. Journaliser l'erreur (logging.exception) ou la laisser remonter.
+
+LIVRAISON AUTORISÉE
+  Attention : étape(s) 2 non applicable(s), donc non vérifiée(s).
+  1 avertissement(s) OWASP : ils n'empêchent pas la livraison, mais sont à traiter.
+Serveur central : Serveur injoignable : événements gardés en attente.
+Traces : rapports/projets/exemple-sain/2026-12-12_154833/
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. OK (0.2 s)
+[2/5] Démarrage de l'application ..... NON APPLICABLE
+      aucune commande de démarrage configurée (clé « demarrage » de securegate.json)
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.1 s)
+[5/5] Règles Semgrep ................. ÉCHEC (code 40)
+
+      Fichier   : src/boutique/util.py (ligne 2)
+      Règle     : securegate-owasp-a10-erreur-avalee, Erreur capturée puis ignorée sans trace : un problème (ou une attaque) passe inaperçu et le programme continue dans un état incertain. Journaliser l'erreur (logging.exception) ou la laisser remonter.
+      OWASP     : A10:2025 Mauvaise gestion des conditions exceptionnelles
+      Gravité   : Moyenne
+      Correctif : Erreur capturée puis ignorée sans trace : un problème (ou une attaque) passe inaperçu et le programme continue dans un état incertain. Journaliser l'erreur (logging.exception) ou la laisser remonter.
+
+LIVRAISON BLOQUÉE
+  Étape bloquante      : 5/5 Règles Semgrep
+  Étapes non exécutées : aucune
+  Code de retour       : 40
+Serveur central : Serveur injoignable : événements gardés en attente.
+Traces : rapports/projets/exemple-sain/2026-12-12_154852/

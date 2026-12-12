@@ -17,6 +17,9 @@ IGNORES = {".git", ".venv", "venv", "env", "node_modules", "__pycache__", "build
            ".mypy_cache", ".pytest_cache", "site-packages", ".idea", ".vscode"}
 DOSSIERS_DE_TESTS = ("tests", "test")
 DELAI_DEMARRAGE_DEFAUT = 15
+NIVEAUX_OWASP = ("haute", "moyenne")  # gravité à partir de laquelle une alerte OWASP bloque la livraison
+NIVEAU_OWASP_DEFAUT = "haute"
+MOTIF_REGLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$")
 
 
 class ConfigInvalide(ValueError):
@@ -79,6 +82,7 @@ def proposer(cible):
         "sources": detecter_sources(cible),
         "tests": {"commande": "{python} -m pytest -q", "couverture_min": None} if a_des_tests(cible) else None,
         "demarrage": None,
+        "owasp": {"niveau": NIVEAU_OWASP_DEFAUT, "ignorer": []},
     }
 
 
@@ -113,7 +117,7 @@ def valider(cible, brut):
     """Retourne la configuration complète et vérifiée, ou lève ConfigInvalide avec un message clair."""
     if not isinstance(brut, dict):
         raise ConfigInvalide("le fichier doit contenir un objet JSON { ... }")
-    inconnues = set(brut) - {"version", "nom", "sources", "tests", "demarrage"}
+    inconnues = set(brut) - {"version", "nom", "sources", "tests", "demarrage", "owasp"}
     if inconnues:
         raise ConfigInvalide("clé(s) inconnue(s) : %s" % ", ".join(sorted(inconnues)))
     if brut.get("version", VERSION) != VERSION:
@@ -154,7 +158,25 @@ def valider(cible, brut):
                                "chemin": chemin, "delai_s": delai}
     else:
         raise ConfigInvalide("« demarrage » doit être null ou { \"commande\": \"... {port} ...\", \"chemin\": \"/health\" }")
+    config["owasp"] = _owasp(brut.get("owasp"))
     return config
+
+
+def _owasp(brut):
+    """Réglage des contrôles OWASP : niveau qui bloque, et règles à ignorer (faux positifs assumés)."""
+    if brut is None:
+        return {"niveau": NIVEAU_OWASP_DEFAUT, "ignorer": []}
+    if not isinstance(brut, dict) or not set(brut) <= {"niveau", "ignorer"}:
+        raise ConfigInvalide("« owasp » doit être { \"niveau\": \"haute\" ou \"moyenne\", \"ignorer\": [...] }")
+    niveau = brut.get("niveau", NIVEAU_OWASP_DEFAUT)
+    if niveau not in NIVEAUX_OWASP:
+        raise ConfigInvalide("« owasp.niveau » : « haute » (seules les alertes graves bloquent) ou « moyenne » (toutes bloquent)")
+    ignorer = brut.get("ignorer", [])
+    if (not isinstance(ignorer, list) or len(ignorer) > 50
+            or not all(isinstance(r, str) and MOTIF_REGLE.match(r) for r in ignorer)):
+        raise ConfigInvalide("« owasp.ignorer » doit être une liste de 50 identifiants de règles au plus "
+                             "(ex. [\"securegate-owasp-a10-erreur-avalee\"])")
+    return {"niveau": niveau, "ignorer": sorted(set(ignorer))}
 
 
 def charger(cible):

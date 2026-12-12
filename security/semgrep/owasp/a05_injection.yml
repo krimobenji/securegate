@@ -1,0 +1,79 @@
+rules:
+  - id: securegate-owasp-a05-commande-shell
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Commande système construite à partir d'une valeur variable : un attaquant peut y glisser ses propres commandes.
+      Utiliser subprocess.run([...liste d'arguments...]) sans shell=True.
+    metadata: {owasp: A05}
+    patterns:
+      - pattern-either:
+          - pattern: os.system($X)
+          - pattern: os.popen($X)
+          - pattern: subprocess.$F($X, ..., shell=True, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...")
+      - pattern-not: subprocess.$F("...", ..., shell=True, ...)
+
+  - id: securegate-owasp-a05-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: >-
+      eval() ou exec() sur une valeur variable : n'importe quel code peut s'exécuter.
+      Utiliser ast.literal_eval pour des données, ou une table de fonctions autorisées.
+    metadata: {owasp: A05}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: exec($X)
+      - pattern-not: eval("...")
+      - pattern-not: exec("...")
+
+  - id: securegate-owasp-a05-html-non-echappe
+    languages: [python]
+    severity: ERROR
+    message: >-
+      HTML construit à partir d'une valeur variable et marqué comme sûr (Markup, render_template_string) :
+      faille XSS. Utiliser un fichier de gabarit (render_template) qui échappe automatiquement.
+    metadata: {owasp: A05}
+    patterns:
+      - pattern-either:
+          - pattern: Markup($X)
+          - pattern: render_template_string($X, ...)
+      - pattern-not: Markup("...")
+      - pattern-not: render_template_string("...", ...)
+      - pattern-not: render_template_string("..." % ..., ...)
+
+  - id: securegate-owasp-a05-requete-vers-execution
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Une donnée reçue de l'utilisateur (request) atteint directement une exécution (requête SQL, commande, eval).
+      Valider la valeur, ou la passer en paramètre (« ? » pour SQL, liste d'arguments pour une commande).
+    metadata: {owasp: A05}
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: request.args
+              - pattern: request.form
+              - pattern: request.values
+              - pattern: request.json
+              - pattern: request.get_json(...)
+              - pattern: request.cookies
+              - pattern: request.headers
+              - pattern: request.data
+    pattern-sanitizers:
+      - pattern: int(...)
+      - pattern: float(...)
+      - pattern: bool(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $C.execute($Q, ...)
+              - pattern: $C.executescript($Q)
+              - pattern: os.system($Q)
+              - pattern: eval($Q)
+              - pattern: exec($Q)
+              - pattern: subprocess.$F($Q, ..., shell=True, ...)
+          - focus-metavariable: $Q

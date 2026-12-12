@@ -30,7 +30,16 @@
       {% if et.non_applicable and et.detail %}<p class="branche">{{ et.detail }}</p>{% endif %}
       {% for c in et.constats %}
       <div class="constat">
-        <p><code>{{ c.fichier }}{% if c.ligne %}:{{ c.ligne }}{% endif %}</code> règle <strong>{{ c.regle }}</strong></p>
+        <p><code>{{ c.fichier }}{% if c.ligne %}:{{ c.ligne }}{% endif %}</code> règle <strong>{{ c.regle }}</strong>
+           {% if c.owasp_libelle %}<span class="badge warn">OWASP {{ c.owasp_libelle }}</span>{% endif %}</p>
+        {% if c.description %}<p>{{ c.description }}</p>{% endif %}
+        {% if c.correctif %}<p class="correctif">Comment corriger : {{ c.correctif }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      {% for c in et.avertissements %}
+      <div class="constat avertissement">
+        <p><span class="badge warn">Avertissement</span> <code>{{ c.fichier }}{% if c.ligne %}:{{ c.ligne }}{% endif %}</code> règle <strong>{{ c.regle }}</strong>
+           {% if c.owasp_libelle %}<span class="badge warn">OWASP {{ c.owasp_libelle }}</span>{% endif %}</p>
         {% if c.description %}<p>{{ c.description }}</p>{% endif %}
         {% if c.correctif %}<p class="correctif">Comment corriger : {{ c.correctif }}</p>{% endif %}
       </div>

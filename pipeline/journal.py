@@ -120,6 +120,8 @@ def construire_evenement(source, racine, debut, code, bilan, trace, projet=None)
                  "duree_s": e["duree_s"], "constats": e["constats"]}
         if e["statut"] in ("echec", "env"):
             etape["detail"] = e["detail"][-DETAIL_MAX:]
+        if e.get("avertissements"):  # alertes qui n'ont pas bloqué (OWASP de gravité moyenne) : le chef doit pouvoir les voir
+            etape["avertissements"] = e["avertissements"]
         if e.get("non_applicable"):  # étape ignorée (ex. aucun test configuré) : le tableau de bord doit le montrer
             etape["non_applicable"] = True
             etape["detail"] = e["detail"][-DETAIL_MAX:]
@@ -244,6 +246,7 @@ def main(argv=None):
             except Exception:  # noqa: BLE001  configuration illisible : on garde le nom du dossier
                 nom = None
         lier_commit(BASE_PAR_DEFAUT, racine, projet=nom)
+        # nosemgrep: securegate-owasp-a10-erreur-avalee (voulu : un commit ne doit jamais échouer à cause du réseau)
         try:  # envoi au serveur central (silencieux : un commit ne doit jamais échouer à cause du réseau)
             try:
                 from pipeline import synchro

@@ -83,7 +83,8 @@ Avec Docker uniquement (rien à installer d'autre) : `make docker-pipeline`.
 |---|---|---|
 | `make secrets` | Secrets écrits en dur | Détecteur local |
 | `make bandit` | Pratiques dangereuses (gravité MEDIUM et plus) | Bandit |
-| `make semgrep` | Requêtes SQL construites par concaténation | Règles Semgrep maison |
+| `make semgrep` | Requêtes SQL construites par concaténation et règles OWASP de gravité haute | Règles Semgrep maison |
+| `make owasp` | Vérifie les règles OWASP elles-mêmes (cas à signaler et cas à laisser passer) | pytest |
 | `make securite` | Les trois à la suite, arrêt au premier échec | |
 
 ## Catalogue de défauts fictifs
@@ -213,6 +214,31 @@ Le dossier `examples/` contient deux petits projets Python à essayer avant de b
 
 `make exemples` vérifie automatiquement ces deux comportements. Le guide pas à pas est dans `docs/guide_client.md`.
 
+Un troisième exemple, `examples/projet-owasp`, contient **une faille par catégorie OWASP** : `securegate check --keep-going` les
+classe toutes (voir la section suivante).
+
+## Couverture OWASP Top 10 (2025)
+
+Chaque alerte est rangée dans une catégorie de l'OWASP Top 10 (2025) : le développeur voit *quel risque* il court, pas seulement la ligne en cause.
+
+| Catégorie | Couverture | Comment |
+|---|---|---|
+| A01 Contrôle d'accès défaillant | partielle | routes sensibles sans authentification, chemin de fichier ou redirection fournis par l'utilisateur |
+| A02 Mauvaise configuration | couverte | debug actif, clé secrète en dur, cookies et CORS |
+| A03 Chaîne d'approvisionnement | partielle | `requirements*.txt` : versions non épinglées, sources non chiffrées (pas de base de vulnérabilités avant le Sprint 6) |
+| A04 Cryptographie | couverte | hachage faible, aléatoire prévisible, chiffrement obsolète, TLS désactivé |
+| A05 Injection | couverte | SQL, commandes, `eval`, HTML non échappé, donnée de la requête qui atteint une exécution |
+| A06 Conception non sécurisée | documentaire | présence de `docs/modele_menaces.md` |
+| A07 Authentification | partielle | mots de passe en dur, JWT non vérifié, comparaison non sûre |
+| A08 Intégrité | couverte | `pickle`, `yaml.load`, code téléchargé puis exécuté |
+| A09 Journalisation | partielle | secrets écrits dans les journaux, journalisation désactivée |
+| A10 Conditions exceptionnelles | couverte | erreurs avalées, trace renvoyée à l'utilisateur, échec « ouvert » |
+
+**Gravités.** Les règles de gravité *haute* bloquent la livraison (étape 5, code 40) ; celles de gravité *moyenne* s'affichent en
+**avertissements** sans bloquer. Le chef de projet peut durcir ou assouplir dans `securegate.json` (`"owasp": {"niveau": "moyenne", "ignorer": [...]}`),
+et un développeur peut écarter une alerte assumée avec `# nosemgrep: <règle>`. Les règles sont dans `security/semgrep/owasp/` ;
+chacune a ses cas de test dans `tests/owasp_cas/`. La page **OWASP** du tableau de bord montre la couverture, ses limites et les alertes rencontrées.
+
 ## Limites connues
 
 - Les hooks sont locaux : `git commit --no-verify` les contourne (visible dans le journal), et un
@@ -220,11 +246,14 @@ Le dossier `examples/` contient deux petits projets Python à essayer avant de b
 - Les hooks ne sont pas copiés par `git clone` : chaque développeur lance `sh scripts/install.sh`.
 - Le contrôle du commit analyse le dossier de travail, pas uniquement les fichiers de l'index.
 - Les analyses Bandit et les règles Semgrep couvrent le Python.
+- OWASP : l'analyse statique ne détecte pas tout (contrôle d'accès par objet, solidité d'une conception, alertes en production). La page OWASP du tableau de bord dit, catégorie par catégorie, ce qui n'est pas vu.
+- Semgrep ignore par défaut les dossiers nommés `tests` : les règles s'appliquent au code des `sources`, pas aux tests.
 
 ## Recettes
 
 - Sprint 4 (chaîne, RT-01 à RT-03) : `docs/recette_sprint4.md`
 - Sprint 5 (hooks, installation, démonstration, Docker, RT-04 à RT-08) : `docs/recette_sprint5.md`
+- Phase C (couverture OWASP Top 10, RT-09 à RT-14) : `docs/recette_owasp.md`
 
 ## État d'avancement
 

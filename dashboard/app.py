@@ -12,6 +12,7 @@ from flask import Flask, Response, abort, jsonify, render_template, request, url
 
 from dashboard import central
 from pipeline import journal
+from security import owasp
 
 HOTE = "127.0.0.1"  # le tableau de bord n'est accessible que depuis cet ordinateur
 PORT = 8080
@@ -169,6 +170,8 @@ def detail(chemin_base, identifiant):
     fiche = preparer(ligne)
     etapes = json.loads(ligne["etapes"])
     for etape in etapes:
+        for c in etape["constats"] + etape.get("avertissements", []):
+            c["owasp_libelle"] = owasp.libelle(c.get("owasp", ""))
         etape["libelle"] = LIBELLES_ETAPES.get(etape["statut"], etape["statut"])
         etape["classe"] = CLASSES_ETAPES.get(etape["statut"], "warn")
         if etape.get("non_applicable"):
@@ -237,6 +240,31 @@ def analyse(chemin_base, filtres, aujourdhui=None):
     return {"colonnes": colonnes, "regles": classement(regles), "etapes": classement(etapes_bloquantes),
             "auteurs": tableau_par("auteur", lignes), "branches": tableau_par("branche", lignes),
             "analyses": len(lignes)}
+
+
+def couverture_owasp(chemin_base, filtres):
+    """Les 10 catégories OWASP : niveau de couverture de SecureGate, et alertes réellement rencontrées."""
+    with journal.connexion(chemin_base) as base:
+        lignes = base.execute(REQUETE_ANALYSE, {"origine": filtres["origine"], "projet": filtres["projet"],
+                                                "n": LIMITE_ANALYSE}).fetchall()
+    bloquantes, avertissements = Counter(), Counter()
+    for ligne in lignes:
+        for etape in json.loads(ligne["etapes"]):
+            for c in etape.get("constats", []):
+                if c.get("owasp") in owasp.CATEGORIES:
+                    bloquantes[c["owasp"]] += 1
+            for c in etape.get("avertissements", []):
+                if c.get("owasp") in owasp.CATEGORIES:
+                    avertissements[c["owasp"]] += 1
+    resultat = []
+    for code, fiche in owasp.CATEGORIES.items():
+        resultat.append({"code": code, "titre": owasp.libelle(code), "nom": fiche["nom"],
+                         "couverture": owasp.LIBELLES_COUVERTURE[fiche["couverture"]],
+                         "classe": {"couverte": "ok", "partielle": "warn", "documentaire": "warn"}[fiche["couverture"]],
+                         "detecte": fiche["detecte"], "limite": fiche["limite"],
+                         "bloquantes": bloquantes[code], "avertissements": avertissements[code]})
+    return {"categories": resultat, "analyses": len(lignes),
+            "couvertes": sum(1 for c in owasp.CATEGORIES.values() if c["couverture"] == "couverte")}
 
 
 def cellule_csv(valeur):
@@ -315,6 +343,12 @@ def create_app(db_path=None, demo=False, mot_de_passe=None):
         return render_template("analyse.html", filtres=filtres, a=analyse(chemin_base, filtres),
                                stats=statistiques(chemin_base, filtres), projets=projets(chemin_base),
                                origines=ORIGINES, page="analyse")
+
+    @application.get("/owasp")
+    def page_owasp():
+        filtres = lire_filtres(request.args)
+        return render_template("owasp.html", filtres=filtres, o=couverture_owasp(chemin_base, filtres),
+                               projets=projets(chemin_base), origines=ORIGINES, annee=owasp.ANNEE, page="owasp")
 
     @application.get("/rapport")
     def page_rapport():

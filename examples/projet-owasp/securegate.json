@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "nom": "exemple-owasp",
+  "sources": ["src"],
+  "tests": null,
+  "demarrage": null,
+  "owasp": {"niveau": "haute", "ignorer": []}
+}

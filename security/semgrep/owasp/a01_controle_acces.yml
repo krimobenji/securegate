@@ -1,0 +1,102 @@
+rules:
+  - id: securegate-owasp-a01-route-sensible-sans-authentification
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Route d'administration ou de suppression sans contrôle d'authentification visible (décorateur de type
+      login_required). Vérifier qui peut l'appeler.
+    metadata: {owasp: A01}
+    patterns:
+      - pattern: |
+          @$APP.route($P, ...)
+          def $F(...):
+              ...
+      - pattern-not: |
+          @$APP.route($P, ...)
+          @$AUTH
+          def $F(...):
+              ...
+      - pattern-not: |
+          @$AUTH
+          @$APP.route($P, ...)
+          def $F(...):
+              ...
+      - metavariable-regex:
+          metavariable: $P
+          regex: (?i)^["'].*(admin|delete|supprim|remove|manage|config|users?/).*["']$
+
+  - id: securegate-owasp-a01-chemin-fichier-fourni-par-utilisateur
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Une donnée reçue de l'utilisateur sert de chemin de fichier : avec « ../../etc/passwd » il peut lire ou effacer
+      n'importe quel fichier. Utiliser werkzeug.utils.secure_filename ou send_from_directory.
+    metadata: {owasp: A01}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: request.args
+          - pattern: request.form
+          - pattern: request.values
+          - pattern: request.view_args
+          - pattern: request.json
+          - pattern: request.get_json(...)
+    pattern-sanitizers:
+      - pattern: secure_filename(...)
+      - pattern: os.path.basename(...)
+      - pattern: int(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($P, ...)
+              - pattern: send_file($P, ...)
+              - pattern: os.remove($P)
+              - pattern: os.unlink($P)
+              - pattern: shutil.rmtree($P, ...)
+          - focus-metavariable: $P
+
+  - id: securegate-owasp-a01-redirection-ouverte
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Redirection vers une adresse fournie par l'utilisateur : un lien piégé peut renvoyer la victime vers un site
+      pirate. Rediriger seulement vers une adresse interne (url_for) ou une liste autorisée.
+    metadata: {owasp: A01}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: request.args
+          - pattern: request.form
+          - pattern: request.values
+    pattern-sanitizers:
+      - pattern: url_for(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: redirect($U, ...)
+          - focus-metavariable: $U
+
+  - id: securegate-owasp-a01-objet-par-identifiant
+    languages: [python]
+    severity: WARNING
+    message: >-
+      La route donne accès à un objet par son numéro dans l'adresse. Vérifier que l'utilisateur connecté a le droit
+      de lire CET objet, pas seulement qu'il est connecté (faille IDOR : changer 12 en 13 pour lire les données d'un autre).
+    metadata: {owasp: A01}
+    patterns:
+      - pattern: |
+          @$APP.route($P, ...)
+          def $F(...):
+              ...
+      - pattern-not: |
+          @$APP.route($P, ...)
+          @$AUTH
+          def $F(...):
+              ...
+      - pattern-not: |
+          @$AUTH
+          @$APP.route($P, ...)
+          def $F(...):
+              ...
+      - metavariable-regex:
+          metavariable: $P
+          regex: (?i)^["'].*<(int:)?\w*_?id>.*["']$

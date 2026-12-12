@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titre %}OWASP Top 10{% endblock %}
+{% block contenu %}
+  <form method="get" class="filtres panneau">
+    <label>Origine
+      <select name="origine"><option value="">Toutes</option>
+        {% for cle, libelle in origines.items() %}<option value="{{ cle }}" {% if filtres.origine == cle %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+      </select></label>
+    <label>Projet
+      <select name="projet"><option value="">Tous</option>
+        {% for p in projets %}<option value="{{ p }}" {% if filtres.projet == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select></label>
+    <button type="submit">Filtrer</button>
+    <a class="reinit" href="{{ url_for('page_owasp') }}">Réinitialiser</a>
+  </form>
+  <section class="panneau">
+    <h2>Couverture OWASP Top 10 ({{ annee }})</h2>
+    <p>{{ o.couvertes }} catégories sur 10 sont couvertes de façon fiable ; les autres le sont en partie. Chaque ligne dit ce
+       que SecureGate détecte, et surtout <strong>ce qu'il ne détecte pas</strong> : un contrôle automatique ne remplace pas une revue de sécurité.
+       Les chiffres comptent les alertes trouvées dans les {{ o.analyses }} derniers contrôles enregistrés.</p>
+    <table>
+      <thead><tr><th>Catégorie</th><th>Couverture</th><th>Ce que SecureGate détecte</th><th>Ce qu'il ne voit pas</th><th>Bloquantes</th><th>Avertissements</th></tr></thead>
+      <tbody>
+      {% for c in o.categories %}
+        <tr>
+          <td><strong>{{ c.code }}</strong> {{ c.nom }}</td>
+          <td><span class="badge {{ c.classe }}">{{ c.couverture }}</span></td>
+          <td>{{ c.detecte }}</td>
+          <td>{{ c.limite }}</td>
+          <td>{{ c.bloquantes }}</td>
+          <td>{{ c.avertissements }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

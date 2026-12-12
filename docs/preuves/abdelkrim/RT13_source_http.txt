@@ -1,0 +1,21 @@
+SecureGate : chaîne de contrôles
+
+[1/5] Tests fonctionnels ............. OK (0.2 s)
+[2/5] Démarrage de l'application ..... NON APPLICABLE
+      aucune commande de démarrage configurée (clé « demarrage » de securegate.json)
+[3/5] Détection de secrets ........... OK (0.0 s)
+[4/5] Analyse Bandit ................. OK (0.2 s)
+[5/5] Règles Semgrep ................. ÉCHEC (code 40)
+
+      Fichier   : requirements.txt (ligne 1)
+      Règle     : securegate-owasp-a03-source-non-chiffree, dépendance ou dépôt de paquets récupéré en http:// (sans chiffrement) : le contenu peut être remplacé en route
+      OWASP     : A03:2025 Défaillances de la chaîne d'approvisionnement logicielle
+      Gravité   : Haute
+      Correctif : Utiliser https:// pour tous les dépôts de paquets.
+
+LIVRAISON BLOQUÉE
+  Étape bloquante      : 5/5 Règles Semgrep
+  Étapes non exécutées : aucune
+  Code de retour       : 40
+Serveur central : Serveur injoignable : événements gardés en attente.
+Traces : rapports/projets/exemple-sain/2026-12-12_155005/

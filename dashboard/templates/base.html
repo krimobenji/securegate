@@ -17,6 +17,7 @@
   <nav class="menu" aria-label="Navigation">
     <a href="{{ url_for('accueil') }}" {% if page == 'evenements' %}class="actif"{% endif %}>Événements</a>
     <a href="{{ url_for('page_analyse') }}" {% if page == 'analyse' %}class="actif"{% endif %}>Analyse</a>
+    <a href="{{ url_for('page_owasp') }}" {% if page == 'owasp' %}class="actif"{% endif %}>OWASP</a>
     <a href="{{ url_for('page_machines') }}" {% if page == 'machines' %}class="actif"{% endif %}>Machines</a>
     <a href="{{ url_for('page_rapport') }}" {% if page == 'rapport' %}class="actif"{% endif %}>Rapport imprimable</a>
     <a href="{{ url_for('export_csv') }}">Export CSV</a>

@@ -1,0 +1,47 @@
+rules:
+  - id: securegate-owasp-a07-jeton-non-verifie
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Jeton JWT lu sans vérifier sa signature : n'importe qui peut se faire passer pour un autre utilisateur.
+      Appeler jwt.decode avec la clé et une liste d'algorithmes explicite, sans désactiver la vérification.
+    metadata: {owasp: A07}
+    pattern-either:
+      - pattern: jwt.decode(..., verify=False, ...)
+      - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+      - pattern: jwt.decode(..., algorithms=["none"], ...)
+
+  - id: securegate-owasp-a07-mot-de-passe-code-en-dur
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Mot de passe comparé à une valeur écrite dans le code : un compte par défaut connu de tous.
+      Vérifier le mot de passe contre un hachage stocké (check_password_hash) et supprimer les comptes par défaut.
+    metadata: {owasp: A07}
+    patterns:
+      - pattern: $PW == "..."
+      - pattern-not: $PW == ""
+      - metavariable-regex:
+          metavariable: $PW
+          regex: (?i)^(.*[._])?(password|passwd|pwd|mot_de_passe|mdp)$
+
+  - id: securegate-owasp-a07-comparaison-non-sure
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Secret (jeton, clé, signature, mot de passe) comparé avec « == » : le temps de réponse révèle la valeur
+      caractère par caractère. Utiliser hmac.compare_digest(a, b), ou comparer des hachages.
+    metadata: {owasp: A07}
+    patterns:
+      - pattern-either:
+          - pattern: $S == $V
+          - pattern: $S != $V
+      - pattern-not: $S == ""
+      - pattern-not: $S != ""
+      - pattern-not: $S == None
+      - pattern-not: $S != None
+      - pattern-not: $S == "..."
+      - pattern-not: $S != "..."
+      - metavariable-regex:
+          metavariable: $S
+          regex: (?i)^(.*[._])?(token|secret|api_?key|signature|hmac|password|passwd|pwd|mot_de_passe)$

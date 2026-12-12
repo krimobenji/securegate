@@ -53,6 +53,7 @@ def ecrire_config(url, jeton):
         raise ValueError("L'adresse doit commencer par http:// ou https://")
     chemin = chemin_config()
     chemin.parent.mkdir(parents=True, exist_ok=True)
+    # nosemgrep: securegate-owasp-a10-erreur-avalee (voulu : certains disques n'ont pas de droits Unix)
     try:
         os.chmod(chemin.parent, 0o700)
     except OSError:
