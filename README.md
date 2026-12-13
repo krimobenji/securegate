@@ -239,10 +239,27 @@ Chaque alerte est rangée dans une catégorie de l'OWASP Top 10 (2025) : le dév
 et un développeur peut écarter une alerte assumée avec `# nosemgrep: <règle>`. Les règles sont dans `security/semgrep/owasp/` ;
 chacune a ses cas de test dans `tests/owasp_cas/`. La page **OWASP** du tableau de bord montre la couverture, ses limites et les alertes rencontrées.
 
+## Intégration continue (GitHub Actions)
+
+![SecureGate](https://github.com/krimobenji/securegate/actions/workflows/securegate.yml/badge.svg)
+
+Le fichier `.github/workflows/securegate.yml` relance la **même chaîne de 5 contrôles** sur un serveur GitHub, à chaque push et
+chaque pull request. Les hooks Git bloquent tôt sur le poste du développeur, mais ils se contournent avec `--no-verify` ;
+le CI, lui, ne se contourne pas. Résultats : onglet **Actions** du dépôt GitHub.
+
+- Deux versions de Python : 3.12 (celle de l'image Docker) et 3.14 (celle des postes de développement).
+- Les traces de chaque exécution (`rapports/`) sont conservées 30 jours (artefact `traces-securegate-python-...`), même en cas d'échec ;
+  l'origine de ces événements est « CI » dans le journal.
+- Sécurité du workflow lui-même (vérifiée par `tests/test_ci.py`) : actions tierces épinglées par numéro de commit, jeton en lecture
+  seule, aucune donnée externe insérée dans une commande.
+
+Pour mettre à jour une action épinglée : `git ls-remote https://github.com/actions/checkout "refs/tags/vX.Y.Z"` donne le numéro de commit à
+copier dans le workflow (avec la version en commentaire).
+
 ## Limites connues
 
 - Les hooks sont locaux : `git commit --no-verify` les contourne (visible dans le journal), et un
-  `git push --no-verify` n'est pas détectable en local. Un contrôle côté serveur (GitHub Actions) est prévu.
+  `git push --no-verify` n'est pas détectable en local. Le contrôle côté serveur (GitHub Actions) rejoue les contrôles, mais il ne bloque la fusion qu'une fois la protection de la branche `main` activée.
 - Les hooks ne sont pas copiés par `git clone` : chaque développeur lance `sh scripts/install.sh`.
 - Le contrôle du commit analyse le dossier de travail, pas uniquement les fichiers de l'index.
 - Les analyses Bandit et les règles Semgrep couvrent le Python.

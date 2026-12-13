@@ -39,7 +39,7 @@ LIBELLES_VERDICTS = {
 CLASSES = {"AUTORISEE": "ok", "PARTIEL": "ok", "BLOQUEE": "ko", "ENVIRONNEMENT": "ko", "NON_CONTROLE": "warn"}
 LIBELLES_ETAPES = {"ok": "Réussie", "echec": "Échec", "env": "Environnement", "non_execute": "Non exécutée"}
 CLASSES_ETAPES = {"ok": "ok", "echec": "ko", "env": "ko", "non_execute": "warn"}
-ORIGINES = {"pre-commit": "Commit", "pre-push": "Push", "docker": "Docker", "manuel": "Manuel", "demo": "Démo"}
+ORIGINES = {"pre-commit": "Commit", "pre-push": "Push", "docker": "Docker", "ci": "CI", "manuel": "Manuel", "demo": "Démo"}
 
 REQUETE_LISTE = """
 SELECT * FROM evenements

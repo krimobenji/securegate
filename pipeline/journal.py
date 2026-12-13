@@ -13,7 +13,7 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 BASE_PAR_DEFAUT = RACINE / "rapports" / "securegate.db"
-SOURCES = ("manuel", "pre-commit", "pre-push", "docker", "demo")
+SOURCES = ("manuel", "pre-commit", "pre-push", "docker", "ci", "demo")
 VERDICTS = ("AUTORISEE", "PARTIEL", "BLOQUEE", "ENVIRONNEMENT", "NON_CONTROLE")
 MARQUEUR = "##SECUREGATE-EVENT## "  # ligne émise par le conteneur, lue par scripts/docker_pipeline.py
 FENETRE_LIAISON = timedelta(minutes=30)
