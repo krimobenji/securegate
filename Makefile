@@ -100,6 +100,10 @@ connecter: ## Relie ce poste au serveur : make connecter URL=http://IP:8080
 sync: ## Envoie maintenant les evenements en attente
 	python3 pipeline/synchro.py envoyer
 
+.PHONY: sbom
+sbom: ## Inventaire des dependances (SBOM CycloneDX) dans rapports/sbom/
+	python3 scripts/sbom.py
+
 .PHONY: owasp
 owasp: ## Verifie les regles OWASP (chaque regle a ses cas qui doivent et ne doivent pas etre signales)
 	python3 -m pytest -q tests/test_owasp.py

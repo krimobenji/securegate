@@ -50,6 +50,10 @@ jobs:
       - name: Chaîne SecureGate (5 contrôles)
         run: python pipeline/devsecops.py --source ci --keep-going
 
+      - name: Inventaire des dépendances (SBOM CycloneDX)
+        if: always() && matrix.python == '3.12'
+        run: python scripts/sbom.py
+
       - name: Conserver les traces
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
@@ -58,3 +62,12 @@ jobs:
           path: rapports/
           if-no-files-found: ignore
           retention-days: 30
+
+      - name: Conserver le SBOM
+        if: always() && matrix.python == '3.12'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: sbom-cyclonedx
+          path: rapports/sbom/sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 90

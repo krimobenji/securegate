@@ -253,6 +253,10 @@ le CI, lui, ne se contourne pas. Résultats : onglet **Actions** du dépôt GitH
 - Sécurité du workflow lui-même (vérifiée par `tests/test_ci.py`) : actions tierces épinglées par numéro de commit, jeton en lecture
   seule, aucune donnée externe insérée dans une commande.
 
+**SBOM.** Chaque exécution produit aussi l'inventaire des dépendances au format CycloneDX 1.6 (artefact `sbom-cyclonedx`, conservé
+90 jours) : `make sbom` donne le même fichier en local (`rapports/sbom/sbom.cdx.json`). Une dépendance sans version exacte fait échouer la
+génération : on ne peut pas inventorier ce qu'on ne sait pas nommer. Ce fichier sert d'entrée à l'analyse de vulnérabilités (Trivy).
+
 Pour mettre à jour une action épinglée : `git ls-remote https://github.com/actions/checkout "refs/tags/vX.Y.Z"` donne le numéro de commit à
 copier dans le workflow (avec la version en commentaire).
 
