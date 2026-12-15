@@ -27,5 +27,5 @@ Tests automatiques : `tests/test_owasp.py` (37 tests), `make owasp`.
 
 - A01 (contrôle d'accès par objet), A06 (conception), A07 (parcours de connexion) et A09 (journalisation utile) ne sont détectés qu'en partie :
   la page OWASP du tableau de bord affiche, pour chaque catégorie, ce que SecureGate ne voit pas.
-- A03 ne connaît pas les vulnérabilités publiées des paquets : l'inventaire (SBOM) et l'analyse Trivy sont prévus au Sprint 6.
+- A03 : les vulnérabilités publiées des paquets (Trivy, OSV, PyPI) ne sont analysées qu'en CI, pas dans les hooks (voir docs/recette_sprint6.md).
 - Les règles analysent le Python ; Semgrep ignore par défaut les dossiers nommés `tests`.

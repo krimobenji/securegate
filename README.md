@@ -225,7 +225,7 @@ Chaque alerte est rangée dans une catégorie de l'OWASP Top 10 (2025) : le dév
 |---|---|---|
 | A01 Contrôle d'accès défaillant | partielle | routes sensibles sans authentification, chemin de fichier ou redirection fournis par l'utilisateur |
 | A02 Mauvaise configuration | couverte | debug actif, clé secrète en dur, cookies et CORS |
-| A03 Chaîne d'approvisionnement | partielle | `requirements*.txt` : versions non épinglées, sources non chiffrées (pas de base de vulnérabilités avant le Sprint 6) |
+| A03 Chaîne d'approvisionnement | partielle | `requirements*.txt` : versions non épinglées, sources non chiffrées, imports non déclarés, typosquatting ; en CI : CVE (Trivy), paquets malveillants (OSV), versions retirées ou trop récentes (PyPI) |
 | A04 Cryptographie | couverte | hachage faible, aléatoire prévisible, chiffrement obsolète, TLS désactivé |
 | A05 Injection | couverte | SQL, commandes, `eval`, HTML non échappé, donnée de la requête qui atteint une exécution |
 | A06 Conception non sécurisée | documentaire | présence de `docs/modele_menaces.md` |
@@ -257,6 +257,24 @@ le CI, lui, ne se contourne pas. Résultats : onglet **Actions** du dépôt GitH
 90 jours) : `make sbom` donne le même fichier en local (`rapports/sbom/sbom.cdx.json`). Une dépendance sans version exacte fait échouer la
 génération : on ne peut pas inventorier ce qu'on ne sait pas nommer. Ce fichier sert d'entrée à l'analyse de vulnérabilités (Trivy).
 
+**Chaîne d'approvisionnement (job `approvisionnement`, lancé en premier).** Le job `chaine` ne démarre que si celui-ci est vert : aucun paquet
+suspect n'est installé ni exécuté. Il fait, dans l'ordre :
+
+1. le SBOM (seul le générateur de SBOM est installé) ;
+2. **Trivy** lit le SBOM et cherche les vulnérabilités connues de chaque bibliothèque et de sa version exacte ;
+3. `scripts/supplychain.py` contrôle chaque bibliothèque : avis **OSV** (dont les paquets *malveillants*, avis `MAL-`), version **retirée**
+   ou inexistante sur PyPI, version publiée il y a **moins de 7 jours**, nom **à une lettre d'un paquet très connu** (typosquatting),
+   bibliothèque **importée dans le code mais déclarée nulle part** (confusion de dépendances) ;
+4. la décision sur Trivy (`scripts/trivy_rapport.py`) : **CRITICAL ou HIGH bloquent**, MEDIUM/LOW/UNKNOWN s'affichent en avertissements
+   dans le résumé du run et en annotations. Un rapport manquant ou illisible bloque aussi ;
+5. seulement ensuite, l'image Docker est construite puis analysée de la même façon.
+
+Exceptions : `.trivyignore.yaml` (une vulnérabilité, une justification écrite, une date d'expiration : passé cette date, elle bloque de nouveau).
+Un paquet légitime au nom proche d'un paquet connu s'autorise dans `securegate.json` : `{"supplychain": {"autorises": ["pyaml"]}}`.
+Les contrôles hors ligne (imports non déclarés, typosquatting) font aussi partie de la chaîne locale (catégorie OWASP A03) ;
+`make supplychain` lance la version complète depuis un poste. L'action Trivy est épinglée à la **v0.35.0** : le 19 mars 2026, 75 des
+76 autres versions de cette action ont été piratées (vol de secrets) ; seule celle-ci, protégée par une publication immuable, ne l'a pas été.
+
 Pour mettre à jour une action épinglée : `git ls-remote https://github.com/actions/checkout "refs/tags/vX.Y.Z"` donne le numéro de commit à
 copier dans le workflow (avec la version en commentaire).
 
@@ -267,6 +285,8 @@ copier dans le workflow (avec la version en commentaire).
 - Les hooks ne sont pas copiés par `git clone` : chaque développeur lance `sh scripts/install.sh`.
 - Le contrôle du commit analyse le dossier de travail, pas uniquement les fichiers de l'index.
 - Les analyses Bandit et les règles Semgrep couvrent le Python.
+- Les contrôles qui interrogent Internet (Trivy, OSV, PyPI) ne tournent qu'en CI : les hooks Git restent utilisables hors ligne. Ils ne voient pas
+  une faille que personne n'a encore publiée, ni une dépendance indirecte absente de `requirements.txt`.
 - OWASP : l'analyse statique ne détecte pas tout (contrôle d'accès par objet, solidité d'une conception, alertes en production). La page OWASP du tableau de bord dit, catégorie par catégorie, ce qui n'est pas vu.
 - Semgrep ignore par défaut les dossiers nommés `tests` : les règles s'appliquent au code des `sources`, pas aux tests.
 
@@ -285,6 +305,6 @@ copier dans le workflow (avec la version en commentaire).
 - [x] Sprint 5 : lancement en deux étapes, hooks Git, diagnostic, démonstration, Docker Compose et recette
 - [ ] Extension A : dashboard du chef de projet (journal des contrôles : fait ; interface web : à venir)
 - [ ] Extension B : analyse du projet d'un client
-- [ ] Sprint 6 : GitHub Actions, SBOM, scan d'image, dossier de soutenance
+- [ ] Sprint 6 : GitHub Actions (6.1 fait), SBOM (6.2 fait), Trivy et chaîne d'approvisionnement (6.3 fait), protection de `main`, dossier de soutenance
 
 Versions publiées : `v0.1-sprint1`, `v0.2-sprint2`, `v0.3-sprint3`, `v0.4-sprint4`, `v0.5-sprint5`.
