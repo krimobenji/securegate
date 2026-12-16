@@ -1,12 +1,14 @@
 # Exceptions Trivy de SecureGate : vulnérabilités CRITICAL/HIGH acceptées temporairement.
 # Chaque exception DOIT avoir une justification (statement) et une date d'expiration (expired_at) : passé cette date,
-# la vulnérabilité bloque de nouveau la CI. Aucune exception n'est déclarée pour l'instant.
-#
-# Exemple :
-#   vulnerabilities:
-#     - id: CVE-2099-12345
-#       paths:
-#         - "usr/lib/x86_64-linux-gnu/libexemple.so.1"
-#       statement: "Pas de correctif amont ; fonction vulnérable non utilisée par SecureGate. Réévaluer à l'échéance."
-#       expired_at: 2027-03-01
-vulnerabilities: []
+# la vulnérabilité bloque de nouveau la CI.
+vulnerabilities:
+  - id: CVE-2026-115563
+    purls:
+      - "pkg:pypi/mcp@1.29.0"
+    statement: >-
+      Dépendance indirecte de Semgrep (installée dans l'image d'outillage uniquement, pas dans l'application).
+      Semgrep 1.186.0 et même la dernière version (1.189.0) exigent exactement mcp==1.29.0 : impossible de monter
+      en 1.30.0 sans casser Semgrep. SecureGate lance seulement « semgrep scan » et ne démarre jamais le serveur MCP
+      de Semgrep : le code vulnérable n'est pas utilisé. Réévaluer à l'échéance ou dès qu'une version de Semgrep
+      accepte mcp >= 1.30.0.
+    expired_at: 2027-01-31
