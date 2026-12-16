@@ -267,7 +267,10 @@ suspect n'est installé ni exécuté. Il fait, dans l'ordre :
    bibliothèque **importée dans le code mais déclarée nulle part** (confusion de dépendances) ;
 4. la décision sur Trivy (`scripts/trivy_rapport.py`) : **CRITICAL ou HIGH bloquent**, MEDIUM/LOW/UNKNOWN s'affichent en avertissements
    dans le résumé du run et en annotations. Un rapport manquant ou illisible bloque aussi ;
-5. seulement ensuite, l'image Docker est construite puis analysée de la même façon.
+5. seulement ensuite, l'image Docker est construite (avec `apt-get upgrade` pour appliquer les correctifs Debian) puis analysée.
+   Règle de l'image : une CRITICAL/HIGH **qui a un correctif** bloque (il suffit de reconstruire l'image) ; une CRITICAL/HIGH
+   **sans correctif publié** ne bloque pas mais apparaît dans un avertissement séparé « à surveiller », avec son tableau complet.
+   Elle bloquera d'elle-même dès que Debian publiera le correctif. Les dépendances Python, elles, restent en règle stricte.
 
 Exceptions : `.trivyignore.yaml` (une vulnérabilité, une justification écrite, une date d'expiration : passé cette date, elle bloque de nouveau).
 Un paquet légitime au nom proche d'un paquet connu s'autorise dans `securegate.json` : `{"supplychain": {"autorises": ["pyaml"]}}`.

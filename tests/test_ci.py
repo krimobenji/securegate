@@ -98,7 +98,9 @@ def test_la_decision_sur_trivy_est_prise_par_securegate_et_bloque_en_cas_d_echec
     approvisionnement = etapes_du_job("approvisionnement")
     assert approvisionnement.count('exit-code: "0"') == 2  # Trivy produit les rapports, scripts/trivy_rapport.py décide
     assert "python scripts/trivy_rapport.py rapports/trivy/dependances.json" in approvisionnement
-    assert "python scripts/trivy_rapport.py rapports/trivy/image.json" in approvisionnement
+    assert "python scripts/trivy_rapport.py --image rapports/trivy/image.json" in approvisionnement
+    # les dépendances Python restent en règle stricte (pas d'option --image)
+    assert "trivy_rapport.py --image rapports/trivy/dependances.json" not in approvisionnement
     assert "python scripts/supplychain.py --exiger-reseau" in approvisionnement
     assert approvisionnement.count("trivyignores: .trivyignore.yaml") == 2
     assert "scan-ref: rapports/sbom/sbom.cdx.json" in approvisionnement and "image-ref: securegate:ci" in approvisionnement
@@ -117,3 +119,9 @@ def test_chaque_exception_trivy_est_justifiee_et_datee():
     exceptions = len(re.findall(r"^\s*- id:", actif, re.M))
     assert len(re.findall(r"^\s+statement:\s*\S", actif, re.M)) == exceptions
     assert len(re.findall(r"^\s+expired_at:\s*\d{4}-\d{2}-\d{2}", actif, re.M)) == exceptions
+
+
+def test_l_image_docker_applique_les_correctifs_debian():
+    dockerfile = (RACINE / "Dockerfile.securegate").read_text(encoding="utf-8")
+    assert "apt-get upgrade -y" in dockerfile
+    assert dockerfile.index("apt-get update") < dockerfile.index("apt-get upgrade -y")

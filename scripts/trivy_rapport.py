@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Décision SecureGate sur les rapports Trivy (JSON) : « python scripts/trivy_rapport.py rapport.json [...] ».
 
-Règle : CRITICAL ou HIGH bloquent (code 1) ; MEDIUM, LOW et UNKNOWN sont affichés en avertissements bien visibles.
+Règle des dépendances Python : toute CRITICAL ou HIGH bloque (code 1), même sans correctif (on peut changer de bibliothèque).
+Règle de l'image Docker (option --image) : une CRITICAL ou HIGH bloque si un correctif existe (il suffit de reconstruire
+l'image) ; sans correctif publié, elle ne bloque pas mais s'affiche dans un avertissement séparé « à surveiller ».
+MEDIUM, LOW et UNKNOWN sont toujours des avertissements bien visibles.
 Un rapport illisible ou absent BLOQUE aussi (code 1) : un scanner qui n'a pas tourné ne prouve rien.
 Les exceptions justifiées (avec date d'expiration) se déclarent dans .trivyignore.yaml, appliqué par Trivy lui-même.
 La synthèse en Markdown est ajoutée à $GITHUB_STEP_SUMMARY quand cette variable existe.
@@ -44,6 +47,19 @@ def lire(chemin):
     return trouvees, None
 
 
+def est_bloquante(v, image=False):
+    """CRITICAL/HIGH ; pour l'image, seulement si une version corrigée existe."""
+    return v["gravite"] in BLOQUANTES and (not image or bool(v["corrigee"]))
+
+
+def classer(vulnerabilites, image=False):
+    """(bloquantes, graves sans correctif (image seulement), autres)."""
+    bloquantes = [v for v in vulnerabilites if est_bloquante(v, image)]
+    sans_correctif = [v for v in vulnerabilites if v["gravite"] in BLOQUANTES and not est_bloquante(v, image)]
+    autres = [v for v in vulnerabilites if v["gravite"] not in BLOQUANTES]
+    return bloquantes, sans_correctif, autres
+
+
 def tableau(vulnerabilites):
     lignes = ["| Gravité | Paquet | Installée | Corrigée dans | Avis |", "|---|---|---|---|---|"]
     for v in vulnerabilites:
@@ -51,15 +67,22 @@ def tableau(vulnerabilites):
     return lignes
 
 
-def synthese(nom, vulnerabilites, erreur):
+def synthese(nom, vulnerabilites, erreur, image=False):
     if erreur:
         return ["### %s : ERREUR" % nom, "", erreur, ""]
-    bloquantes = [v for v in vulnerabilites if v["gravite"] in BLOQUANTES]
-    autres = [v for v in vulnerabilites if v["gravite"] not in BLOQUANTES]
-    lignes = ["### %s : %s" % (nom, "BLOQUÉ (%d CRITICAL/HIGH)" % len(bloquantes) if bloquantes else "aucune CRITICAL/HIGH"), ""]
+    bloquantes, sans_correctif, autres = classer(vulnerabilites, image)
+    regle = "CRITICAL/HIGH corrigeables" if image else "CRITICAL/HIGH"
+    lignes = ["### %s : %s" % (nom, "BLOQUÉ (%d %s)" % (len(bloquantes), regle) if bloquantes else "aucune " + regle), ""]
     if bloquantes:
-        lignes += ["**Bloquant** : corriger en passant à la version indiquée, ou documenter une exception dans .trivyignore.yaml.", ""]
+        lignes += ["**Bloquant** : corriger en passant à la version indiquée%s, ou documenter une exception dans .trivyignore.yaml."
+                   % (" (reconstruire l'image)" if image else ""), ""]
         lignes += tableau(bloquantes) + [""]
+    if sans_correctif:
+        lignes += ["> [!WARNING]",
+                   "> **AVERTISSEMENT : %d vulnérabilité(s) CRITICAL/HIGH SANS CORRECTIF publié dans l'image.** "
+                   "Non bloquantes car impossibles à corriger aujourd'hui ; elles bloqueront dès qu'un correctif sera publié. "
+                   "À surveiller." % len(sans_correctif), ""]
+        lignes += tableau(sans_correctif) + [""]
     if autres:
         lignes += ["**AVERTISSEMENT : %d vulnérabilité(s) MEDIUM/LOW non bloquantes, à traiter.**" % len(autres), ""]
         lignes += tableau(autres) + [""]
@@ -71,6 +94,8 @@ def synthese(nom, vulnerabilites, erreur):
 def main(argv=None):
     parseur = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parseur.add_argument("rapports", nargs="+", help="un ou plusieurs rapports Trivy au format JSON")
+    parseur.add_argument("--image", action="store_true",
+                         help="rapport d'une image Docker : une CRITICAL/HIGH sans correctif avertit au lieu de bloquer")
     try:
         args = parseur.parse_args(argv)
     except SystemExit as sortie:
@@ -79,18 +104,19 @@ def main(argv=None):
     for chemin in args.rapports:
         nom = Path(chemin).stem
         vulnerabilites, erreur = lire(chemin)
-        sortie_md += synthese(nom, vulnerabilites, erreur)
+        sortie_md += synthese(nom, vulnerabilites, erreur, args.image)
         if erreur:
             code = 1
             print(annotation("error", "Trivy " + nom, erreur))
         for v in vulnerabilites:
-            if v["gravite"] in BLOQUANTES:
+            detail = "%s %s %s (corrigée dans : %s)" % (v["id"], v["paquet"], v["installee"], v["corrigee"] or "aucun correctif")
+            if est_bloquante(v, args.image):
                 code = 1
-                print(annotation("error", "%s %s" % (v["gravite"], nom), "%s %s %s (corrigée dans : %s)" % (
-                    v["id"], v["paquet"], v["installee"], v["corrigee"] or "aucun correctif")))
+                print(annotation("error", "%s %s" % (v["gravite"], nom), detail))
+            elif v["gravite"] in BLOQUANTES:
+                print(annotation("warning", "%s SANS CORRECTIF %s" % (v["gravite"], nom), detail))
             else:
-                print(annotation("warning", "%s %s" % (v["gravite"], nom), "%s %s %s (corrigée dans : %s)" % (
-                    v["id"], v["paquet"], v["installee"], v["corrigee"] or "aucun correctif")))
+                print(annotation("warning", "%s %s" % (v["gravite"], nom), detail))
     texte = "\n".join(sortie_md) + "\n"
     print(texte)
     resume = os.environ.get("GITHUB_STEP_SUMMARY")

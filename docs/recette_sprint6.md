@@ -8,6 +8,7 @@ Exécutée par : BENJELLOUN Abdelkrim. Les cases « Résultat obtenu » et « Pr
 | RT-16 | Secret commité sur une branche jetable (`git push --no-verify`) | Job `chaine` rouge à l'étape 3 (code 20) malgré le contournement des hooks | À exécuter | docs/preuves/abdelkrim/RT16_actions_bloque.png |
 | RT-17 | Télécharger l'artefact `sbom-cyclonedx` | Fichier CycloneDX 1.6 listant les 14 dépendances de `requirements.txt` | À exécuter | docs/preuves/abdelkrim/RT17_sbom_artefact.png, sbom.cdx.json |
 | RT-18 | Push sans défaut après 6.3 | Job `approvisionnement` vert : résumé Trivy (0 CRITICAL/HIGH), tableau des bibliothèques, artefact `rapports-approvisionnement` | À exécuter | docs/preuves/abdelkrim/RT18_approvisionnement_vert.png |
+| RT-18b | Premier run après 6.3 (image `python:3.12-slim` + git) | Job `approvisionnement` rouge à « Décision sur les vulnérabilités de l'image » : dizaines de HIGH Debian (util-linux, expat, git, libc…), presque toutes sans correctif | OK (blocage réel, 2026-12-15) | docs/preuves/abdelkrim/RT18b_image_bloquee.png |
 | RT-19 | `urllib3==1.26.4` ajouté à `requirements.txt` sur une branche jetable | Job `approvisionnement` rouge : Trivy signale HIGH avec la version corrigée (1.26.5) ; le job `chaine` n'est PAS lancé (« skipped ») | À exécuter | docs/preuves/abdelkrim/RT19_trivy_bloque.png |
 | RT-20 | Projet local avec `import numpy` sans déclaration et `reqeusts==2.0.0` dans `requirements.txt` | `scripts/supplychain.py` : constats `typosquatting` (reqeusts → requests) et `import-non-declare` (numpy), gravité Haute, code de sortie 1 ; la même vérification hors ligne est faite par la chaîne locale (étape 5, code 40) | À exécuter | docs/preuves/abdelkrim/RT20_supplychain_local.txt |
 
@@ -42,7 +43,8 @@ python3 ~/securegate/scripts/supplychain.py --cible .
 (La partie en ligne peut échouer hors CI ; les constats hors ligne apparaissent quand même.)
 
 ## Règles du Sprint 6 (rappel)
-- CRITICAL ou HIGH (Trivy), paquet malveillant, paquet ou version introuvable, version retirée, import non déclaré, typosquatting : **bloquent**.
+- Image Docker : CRITICAL/HIGH avec correctif publié → **bloque** ; sans correctif publié → avertissement séparé « à surveiller » (décision 6.3b, après RT-18b).
+- CRITICAL ou HIGH (Trivy, dépendances Python), paquet malveillant, paquet ou version introuvable, version retirée, import non déclaré, typosquatting : **bloquent**.
 - MEDIUM, LOW, UNKNOWN, version publiée depuis moins de 7 jours : **avertissements** visibles (résumé du run et annotations).
 - Une exception Trivy se déclare dans `.trivyignore.yaml` avec justification et date d'expiration.
 

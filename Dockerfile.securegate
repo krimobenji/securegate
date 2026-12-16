@@ -1,6 +1,8 @@
 FROM python:3.12-slim
 
+# « upgrade » applique les correctifs de sécurité Debian publiés depuis la construction de l'image de base (analysée par Trivy en CI).
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 

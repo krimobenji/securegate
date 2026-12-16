@@ -82,8 +82,9 @@ jobs:
           trivyignores: .trivyignore.yaml
           hide-progress: true
 
-      - name: Décision sur les vulnérabilités de l'image (CRITICAL/HIGH bloquent)
-        run: python scripts/trivy_rapport.py rapports/trivy/image.json
+      # Image : une CRITICAL/HIGH bloque si un correctif existe ; sans correctif publié, avertissement séparé « à surveiller ».
+      - name: Décision sur les vulnérabilités de l'image (CRITICAL/HIGH corrigeables bloquent)
+        run: python scripts/trivy_rapport.py --image rapports/trivy/image.json
 
       - name: Conserver les rapports (SBOM, Trivy, paquets suspects)
         if: always()

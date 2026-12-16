@@ -74,3 +74,34 @@ def test_la_synthese_est_ajoutee_au_resume_du_run(tmp_path, monkeypatch):
 
 def test_sans_argument_erreur_d_usage(capsys):
     assert trivy_rapport.main([]) == 2
+
+
+# ------------------------------------------------------------ option --image (6.3b)
+
+def test_image_high_sans_correctif_avertit_dans_une_section_separee(tmp_path, capsys):
+    chemin = rapport(tmp_path, vuln("CVE-OS-1", "HIGH", paquet="libblkid1", corrigee=""),
+                     vuln("CVE-OS-2", "CRITICAL", paquet="git", corrigee=""), vuln("CVE-M", "MEDIUM"), nom="image.json")
+    assert trivy_rapport.main(["--image", chemin]) == 0
+    sortie = capsys.readouterr().out
+    assert "aucune CRITICAL/HIGH corrigeables" in sortie
+    assert "2 vulnérabilité(s) CRITICAL/HIGH SANS CORRECTIF" in sortie and "[!WARNING]" in sortie
+    assert "::warning title=HIGH SANS CORRECTIF image::" in sortie and "::error" not in sortie
+
+
+def test_image_high_avec_correctif_bloque_toujours(tmp_path, capsys):
+    chemin = rapport(tmp_path, vuln("CVE-LIBC", "HIGH", paquet="libc6", installee="2.41-12+deb13u5", corrigee="2.41-12+deb13u6"),
+                     vuln("CVE-OS-1", "HIGH", paquet="libblkid1", corrigee=""), nom="image.json")
+    assert trivy_rapport.main(["--image", chemin]) == 1
+    sortie = capsys.readouterr().out
+    assert "BLOQUÉ (1 CRITICAL/HIGH corrigeables)" in sortie and "reconstruire l'image" in sortie
+    assert "::error title=HIGH image::CVE-LIBC" in sortie and "1 vulnérabilité(s) CRITICAL/HIGH SANS CORRECTIF" in sortie
+
+
+def test_sans_option_image_un_high_sans_correctif_bloque_toujours(tmp_path, capsys):
+    chemin = rapport(tmp_path, vuln("CVE-PY", "HIGH", paquet="bibliotheque", corrigee=""))
+    assert trivy_rapport.main([chemin]) == 1
+    assert "SANS CORRECTIF" not in capsys.readouterr().out
+
+
+def test_image_rapport_illisible_bloque_aussi(tmp_path):
+    assert trivy_rapport.main(["--image", str(tmp_path / "absent.json")]) == 1
