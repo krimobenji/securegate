@@ -18,8 +18,11 @@ CATEGORIES = {
             "detecte": "mode debug actif, clé secrète écrite dans le code, cookies sans protection, CORS ouvert à tous",
             "limite": "ne voit pas la configuration hors du code (serveur, cloud, Docker)"},
     "A03": {"nom": "Défaillances de la chaîne d'approvisionnement logicielle", "couverture": "partielle",
-            "detecte": "dépendances non épinglées, sources de paquets non sécurisées, installation de paquets à l'exécution",
-            "limite": "ne connaît pas les vulnérabilités publiées des paquets (SBOM et Trivy prévus au Sprint 6)"},
+            "detecte": "dépendances non épinglées, sources de paquets non sécurisées, installation de paquets à l'exécution, "
+                       "bibliothèque importée mais non déclarée, nom de paquet imitant un paquet connu (typosquatting) ; "
+                       "en CI : vulnérabilités connues (Trivy), paquets malveillants ou retirés (OSV, PyPI), versions trop récentes",
+            "limite": "les contrôles qui interrogent Internet (Trivy, OSV, PyPI) ne tournent qu'en CI, pas dans les hooks Git ; "
+                      "une faille encore inconnue du public n'est évidemment pas détectée"},
     "A04": {"nom": "Défaillances cryptographiques", "couverture": "couverte",
             "detecte": "hachage faible, nombres aléatoires non sûrs pour des secrets, chiffrement obsolète, TLS désactivé",
             "limite": "ne juge pas la qualité globale d'une conception cryptographique"},

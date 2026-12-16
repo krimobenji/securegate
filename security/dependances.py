@@ -78,4 +78,5 @@ def controler_conception(cible):
 
 
 def controler(cible):
-    return controler_dependances(cible) + controler_conception(cible)
+    from security import supplychain  # importé ici : supplychain réutilise les fonctions de ce fichier
+    return controler_dependances(cible) + controler_conception(cible) + supplychain.controler_hors_ligne(cible)
