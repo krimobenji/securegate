@@ -18,7 +18,7 @@ a { color: var(--accent); }
 h1 { margin: 0; font-size: 28px; letter-spacing: -0.5px; }
 h2 { margin: 0 0 14px; font-size: 17px; }
 .sous-titre, .actualisation { margin: 2px 0 0; color: var(--discret); font-size: 14px; }
-main { max-width: 1400px; margin: 0 auto; padding: 24px 32px 40px; display: grid; gap: 20px; }
+main { max-width: 1400px; margin: 0 auto; padding: 24px 32px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
 .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 18px 20px; display: grid; gap: 4px; }
 .carte .valeur { font-size: 34px; font-weight: 700; line-height: 1.1; }
