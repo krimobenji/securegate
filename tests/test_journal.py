@@ -196,3 +196,18 @@ def test_une_panne_du_journal_ne_change_pas_le_verdict(fausse_chaine, monkeypatc
     monkeypatch.setattr(journal, "enregistrer", panne)
     assert devsecops.main([]) == 40
     assert "non enregistré" in capsys.readouterr().out
+
+
+def test_premier_commit_d_un_depot_neuf_est_relie_a_son_controle(tmp_path):
+    """Avant le premier commit, la branche existe déjà : il ne doit pas apparaître « sans contrôle »."""
+    depot, base = tmp_path / "neuf", tmp_path / "j.db"
+    depot.mkdir()
+    env = {c: v for c, v in os.environ.items() if not c.startswith("GIT_")}
+    for commande in (["init", "-q", "-b", "main"], ["config", "user.name", "t"], ["config", "user.email", "t@t"]):
+        subprocess.run(["git", *commande], cwd=depot, env=env, check=True)
+    assert journal.contexte_git(depot)["branche"] == "main"
+    bilan = {"verdict": "PARTIEL", "echecs": [], "options": {}, "etapes": []}
+    numero = journal.enregistrer(base, journal.construire_evenement("pre-commit", depot, datetime.now(), 0, bilan, "trace"))
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "premier"], cwd=depot, env=env, check=True)
+    assert journal.lier_commit(base, depot) == numero
+    assert [l["verdict"] for l in journal.lister(base)] == ["PARTIEL"]

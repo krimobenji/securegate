@@ -25,16 +25,17 @@ qui pourrait attaquer, et par où.
 
 | Menace | Protection | Où |
 |---|---|---|
-| Contournement par `--no-verify` | le hook `post-commit` signale le commit « sans contrôle » | `hooks/post-commit` |
+| Contournement par `--no-verify` | le hook `post-commit` signale le commit « sans contrôle » ; GitHub Actions rejoue tout et la fusion est refusée | `hooks/post-commit`, `.github/workflows/`, `pipeline/ci_client.py` |
 | Faux événements | jeton par machine (haché en base), validation stricte, rejet des événements invalides | `dashboard/central.py` |
 | Écoute du réseau | jeton transmis en en-tête, usage conseillé derrière HTTPS (voir `docs/guide_chef_de_projet.md`) | `pipeline/synchro.py` |
 | Projet piégé | commandes lues sans shell, noms de projet validés, hooks existants jamais écrasés | `pipeline/projet.py`, `pipeline/cli.py` |
 | XSS sur le tableau de bord | échappement automatique, politique CSP stricte, aucun script en ligne | `dashboard/app.py` |
 | Injection SQL | requêtes paramétrées uniquement | `pipeline/journal.py`, `dashboard/` |
+| Bibliothèque piégée, action GitHub piratée | analyse avant installation (OSV, PyPI, Trivy), actions et SecureGate fixés par numéro de commit | `security/supplychain.py`, `.github/workflows/`, `pipeline/ci_client.py` |
 | Fuite du jeton | fichier de configuration en mode `0600` ; jeton affiché une seule fois à sa création, stocké haché sur le serveur | `pipeline/synchro.py`, `dashboard/central.py` |
 
 ## Risques acceptés
 
 - Un développeur déterminé peut désactiver ses hooks locaux : SecureGate **détecte** et **signale**, il ne peut pas empêcher.
-  Le contrôle non contournable est celui du serveur (Sprint 6, GitHub Actions).
+  Le contrôle non contournable est celui du serveur : GitHub Actions, rendu obligatoire par la protection de la branche principale.
 - Le serveur central n'est pas chiffré par lui-même : il faut le placer derrière un proxy HTTPS.

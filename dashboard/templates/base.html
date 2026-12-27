@@ -6,8 +6,9 @@
   {% block rafraichissement %}{% endblock %}
   <title>SecureGate · {% block titre %}Tableau de bord{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% if en_direct and page in ("evenements", "analyse", "owasp", "machines") %}<script src="{{ url_for('static', filename='direct.js') }}" defer></script>{% endif %}
 </head>
-<body>
+<body data-delai="{{ delai }}">
 {% if demo %}<div class="bandeau-demo">Mode démonstration : toutes les données affichées sont fictives.</div>{% endif %}
 <header class="entete">
   <div>

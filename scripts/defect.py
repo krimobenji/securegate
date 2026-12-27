@@ -27,7 +27,7 @@ CATALOGUE = {
             "app/config.py",
             'DATABASE_PATH = os.environ.get("SECUREGATE_DB", "securegate.db")\n',
             'DATABASE_PATH = os.environ.get("SECUREGATE_DB", "securegate.db")\n'
-            'ADMIN_PASSWORD = "admin-demo-1234"\n',
+            'ADMIN_PASSWORD = "admin-demo-1234"\n',  # nosecret  # défaut fictif, injecté seulement par « make defect »
         )],
     },
     "weakhash": {

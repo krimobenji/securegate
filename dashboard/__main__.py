@@ -78,7 +78,7 @@ def main(argv=None):
         mot_de_passe = os.environ.get("SECUREGATE_MOT_DE_PASSE", "")
         if len(mot_de_passe) < MOT_DE_PASSE_MIN:
             print("Refus de démarrer : définissez d'abord un mot de passe d'au moins %d caractères.\n"
-                  "  export SECUREGATE_MOT_DE_PASSE='votre-mot-de-passe'   (utilisateur de connexion : chef)" % MOT_DE_PASSE_MIN)
+                  "  export SECUREGATE_MOT_DE_PASSE='votre-mot-de-passe'   (utilisateur de connexion : chef)" % MOT_DE_PASSE_MIN)  # nosecret  # texte d'aide
             return 2
         hote = args.ecoute
         chemin = args.db or base_centrale()

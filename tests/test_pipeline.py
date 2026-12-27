@@ -1,5 +1,6 @@
 """Tests de l'orchestrateur pipeline/devsecops.py (sans lancer les vrais outils)."""
 import json
+import subprocess
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -166,3 +167,34 @@ def test_mauvaise_commande_ne_cree_aucune_trace(monkeypatch, tmp_path, capsys):
 def test_smoke_test_reel():
     reussite, texte = devsecops.smoke_test()
     assert reussite, texte
+
+
+# ---------------------------------------------------------------- SecureGate se contrôle en entier
+
+def test_tout_dossier_de_code_du_depot_est_controle_ou_exclu_volontairement():
+    """Un nouveau dossier Python doit entrer dans SOURCES_SECUREGATE : sinon il échapperait aux contrôles sans qu'on le voie."""
+    exclus = {"tests", "examples"}  # tests : faux secrets nécessaires aux essais ; examples : défauts volontaires
+    suivis = subprocess.run(["git", "ls-files", "*.py"], cwd=devsecops.RACINE, capture_output=True, text=True).stdout.split()
+    if not suivis:
+        pytest.skip("pas de dépôt Git ici (image Docker)")
+    dossiers = {f.split("/")[0] for f in suivis}
+    assert dossiers - exclus == set(devsecops.SOURCES_SECUREGATE)
+
+
+def test_les_controles_de_securite_portent_sur_tout_le_code_de_securegate():
+    par_numero = {e["num"]: e for e in devsecops.etapes()}
+    for numero in (3, 4, 5):
+        assert set(devsecops.SOURCES_SECUREGATE) <= set(par_numero[numero]["cmd"])
+    assert ["--cov=" + s for s in devsecops.SOURCES_SECUREGATE] == [m for m in par_numero[1]["cmd"] if m.startswith("--cov=")]
+
+
+def test_les_commandes_make_portent_sur_les_memes_dossiers():
+    makefile = (devsecops.RACINE / "Makefile").read_text(encoding="utf-8")
+    ligne = next(l for l in makefile.splitlines() if l.startswith("SOURCES :="))
+    assert ligne.split(":=")[1].split() == list(devsecops.SOURCES_SECUREGATE)
+
+
+def test_aucun_secret_dans_tout_le_code_de_securegate():
+    r = subprocess.run([devsecops.PY, "security/secret_scan.py", *devsecops.SOURCES_SECUREGATE],
+                       cwd=devsecops.RACINE, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout

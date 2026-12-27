@@ -369,3 +369,17 @@ def test_une_panne_du_central_ne_change_pas_le_verdict(tmp_path, monkeypatch):
     monkeypatch.setattr(devsecops.journal, "construire_evenement", lambda *a, **k: evenement("BLOQUEE", source="pre-push"))
     monkeypatch.setattr(devsecops.synchro, "envoyer", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("panne")))
     assert devsecops.main([]) == 10
+
+
+def test_un_evenement_complete_ne_laisse_pas_de_trou_dans_les_numeros(tmp_path):
+    """Le commit est relié après coup : le même événement est renvoyé, sans consommer de numéro."""
+    chemin = tmp_path / "c.db"
+    premier, second = evenement(uid="a" * 32, commit_hash=None), evenement(uid="b" * 32)
+    central.traiter_lot(chemin, "Sara", [premier])
+    for _ in range(3):
+        assert central.traiter_lot(chemin, "Sara", [dict(premier, commit_hash="abc1234")])["acceptes"] == ["a" * 32]
+    central.traiter_lot(chemin, "Sara", [second])
+    with journal.connexion(chemin) as base:
+        lignes = [tuple(l) for l in base.execute("SELECT id, commit_hash FROM evenements ORDER BY id")]
+    assert lignes == [(1, "abc1234"), (2, "abc1234")]
+    assert central.traiter_lot(chemin, "Omar", [dict(premier, commit_hash="fffffff")])["acceptes"] == []  # pas son événement

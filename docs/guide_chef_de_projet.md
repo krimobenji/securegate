@@ -54,6 +54,7 @@ du poste et sont envoyés au contrôle suivant (ou avec `make sync`). Rien n'est
 
 - Un développeur peut **contourner** les hooks locaux (`--no-verify`, hooks supprimés). SecureGate le **détecte** quand le
   commit a lieu (« Sans contrôle ») et la page *Machines* signale les postes silencieux, mais il ne peut pas l'empêcher
-  à 100 % sur un poste que l'utilisateur contrôle. Pour un blocage garanti, ajoutez le contrôle côté serveur Git (Sprint 6).
+  à 100 % sur un poste que l'utilisateur contrôle. Pour un blocage garanti, rendez obligatoire le contrôle GitHub créé par `securegate init`
+  (voir « Rendre le contrôle non contournable » dans `docs/guide_client.md`).
 - La liaison est en **HTTP non chiffré** : réseau local ou VPN, ou serveur placé derrière un proxy HTTPS.
 - Le serveur de développement Flask convient à une équipe de quelques personnes, pas à un déploiement public.

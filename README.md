@@ -1,6 +1,6 @@
 # SecureGate
 
-Mini-chaîne DevSecOps locale avec contrôle bloquant.
+Chaîne DevSecOps à contrôle bloquant, du poste du développeur jusqu'à la fusion.
 
 **Équipe :** BENJELLOUN Abdelkrim, CHOUIEKH Ahmed Mouataz
 **Encadrant :** Abdellah OUAGUID
@@ -11,13 +11,13 @@ Dans une petite équipe qui livre souvent de nouvelles versions, des défauts é
 cassée, un mot de passe écrit dans le code, une requête SQL non protégée) passent en production alors
 qu'un simple contrôle avant la livraison les aurait arrêtés.
 
-SecureGate est une mini-chaîne DevSecOps locale : avant chaque livraison, elle exécute automatiquement
+SecureGate est une chaîne DevSecOps : avant chaque livraison, elle exécute automatiquement
 des tests fonctionnels et des contrôles de sécurité ciblés. Si l'un d'eux échoue, la chaîne s'arrête,
 explique clairement la cause (fichier, ligne, règle, correctif) et renvoie un code d'erreur : la
 livraison est bloquée jusqu'à correction.
 
 Des **hooks Git** appliquent cette chaîne automatiquement : un commit ou un push dangereux est refusé
-avant même de partir.
+avant même de partir. **GitHub Actions** rejoue ensuite les contrôles sur un serveur, et la branche `main` n'accepte que ce qui est vert.
 
 ## Démarrage rapide
 
@@ -56,16 +56,24 @@ Avec Docker uniquement (rien à installer d'autre) : `make docker-pipeline`.
 | `make fix-all` | Remet tout le code sain |
 | `make docker-up` / `make docker-down` | Lance / arrête l'application dans Docker |
 | `make docker-pipeline` | Chaîne SecureGate dans un conteneur |
+| `make dashboard` / `make dashboard-demo` | Tableau de bord (vrai journal / données fictives) |
+| `make simulation` | Client fictif : un chef de projet, trois développeurs, sept scènes (`ARGS="--pause"`) |
+| `make live`, `make chef`, `make dev NOM=Omar` | Démo en direct : un terminal par personne, tableau de bord vide au départ |
+| `make sbom` / `make supplychain` | Inventaire des dépendances / paquets suspects (Internet requis) |
+| `make cli` | Installe la commande `securegate` pour les autres projets |
 
 ## Structure du dépôt
 
     app/            application cible (API Flask de démonstration)
     tests/          tests automatiques
-    pipeline/       orchestrateur de la chaîne (devsecops.py) et journal (journal.py)
-    security/       détecteur de secrets et règles Semgrep
-    scripts/        installation, diagnostic, démonstration, catalogue de défauts
+    pipeline/       orchestrateur (devsecops.py), journal, commande securegate (cli.py), workflow client (ci_client.py)
+    security/       détecteur de secrets, règles Semgrep, catalogue OWASP, dépendances et paquets suspects
+    dashboard/      tableau de bord du chef de projet et serveur central
+    scripts/        installation, diagnostic, démonstration, simulation client, SBOM, décision Trivy
+    examples/       projets d'essai (sain, avec défauts, OWASP) et client fictif « suivi-colis »
     hooks/          hooks Git (pre-commit, pre-push, post-commit)
-    docs/           recettes et preuves
+    docs/           guides, modèle de menaces, recettes et preuves
+    .github/        contrôle côté serveur (GitHub Actions)
     Dockerfile, Dockerfile.securegate, docker-compose.yml
 
 ## API de l'application cible
@@ -117,11 +125,16 @@ du script (`python3 pipeline/devsecops.py; echo $?`).
 
 Chaque échec indique le fichier, la ligne, la règle et le correctif.
 
+**Ce qui est analysé.** Pour un projet client : les dossiers `sources` de `securegate.json`. Quand SecureGate se contrôle lui-même :
+tout son code (`app`, `pipeline`, `security`, `dashboard`, `scripts`), y compris pour la couverture de 80 %. L'étape 3 lit en plus les
+fichiers suivis par Git à la racine du projet et tous les fichiers `.env` suivis. Restent volontairement hors analyse : `tests/`
+(faux secrets nécessaires aux essais) et `examples/` (défauts volontaires).
+
 **Options** (`make pipeline ARGS="..."`) :
 - `--keep-going` : continue après un échec et liste tous les problèmes (code du premier échec).
 - `--stages 1,3` ou `--stages 3-5` : n'exécute que ces étapes. Un contrôle partiel n'autorise jamais la livraison.
 - `--strict` : Bandit signale aussi les alertes de gravité faible.
-- `--source` : origine du contrôle pour le journal (manuel, pre-commit, pre-push, docker, demo).
+- `--source` : origine du contrôle pour le journal (manuel, pre-commit, pre-push, docker, ci, demo).
 
 **Traces** : chaque exécution crée `rapports/AAAA-MM-JJ_HHMMSS/` (console.log, report.json, junit.xml)
 et ajoute une ligne à `rapports/historique.log`. Ce dossier n'est pas versionné.
@@ -196,11 +209,15 @@ les postes silencieux. Guide complet : `docs/guide_chef_de_projet.md`.
 ```bash
 make cli                  # une fois par poste : installe la commande « securegate »
 cd ~/mon-projet
-securegate init           # crée securegate.json + installe les contrôles Git
+securegate init           # crée securegate.json, les contrôles Git et le contrôle GitHub Actions
 securegate check          # premier contrôle, sans commit
 ```
 
 Ensuite, chaque commit et chaque push de ce projet est contrôlé, et visible dans le tableau de bord.
+
+`securegate init` écrit aussi `.github/workflows/securegate.yml` : GitHub rejoue les contrôles sur un serveur, avec une version de SecureGate
+fixée par son numéro de commit. Une fois ce contrôle rendu obligatoire sur la branche principale, `--no-verify` ne sert plus à rien.
+(`--sans-ci` pour ne pas le créer ; rien n'est créé si le dépôt est hébergé ailleurs que sur GitHub.)
 Guide complet : `docs/guide_client.md`.
 
 ## Essayer SecureGate sur les projets d'exemple
@@ -216,6 +233,17 @@ Le dossier `examples/` contient deux petits projets Python à essayer avant de b
 
 Un troisième exemple, `examples/projet-owasp`, contient **une faille par catégorie OWASP** : `securegate check --keep-going` les
 classe toutes (voir la section suivante).
+
+## Simulation : un client, un chef de projet, trois développeurs
+
+`make simulation ARGS="--pause"` crée un projet **indépendant** (« suivi-colis », société fictive), trois postes de développeurs avec leurs
+propres hooks, un serveur Git et un serveur central, puis joue sept scènes : du travail propre, une clé secrète, une injection SQL, une trace
+d'erreur exposée, un bug, une bibliothèque au nom piégé, et un tricheur qui utilise `--no-verify`. Le chef de projet voit tout dans son
+tableau de bord. Pour jouer les rôles à la main, avec un vrai dépôt GitHub : `docs/simulation_client.md`.
+
+**Démo en direct** : `make live`, puis `make chef` et `make dev NOM=Omar` dans d'autres terminaux. Le tableau de bord part de zéro et se met
+à jour toutes les 2 secondes, sans recharger la page. Le serveur Git local contrôle chaque push reçu (hook `pre-receive`), même envoyé avec
+`--no-verify`. Déroulé complet : `docs/demo_live.md`.
 
 ## Couverture OWASP Top 10 (2025)
 
@@ -275,8 +303,9 @@ suspect n'est installé ni exécuté. Il fait, dans l'ordre :
 Exceptions : `.trivyignore.yaml` (une vulnérabilité, une justification écrite, une date d'expiration : passé cette date, elle bloque de nouveau).
 Un paquet légitime au nom proche d'un paquet connu s'autorise dans `securegate.json` : `{"supplychain": {"autorises": ["pyaml"]}}`.
 Les contrôles hors ligne (imports non déclarés, typosquatting) font aussi partie de la chaîne locale (catégorie OWASP A03) ;
-`make supplychain` lance la version complète depuis un poste. L'action Trivy est épinglée à la **v0.35.0** : le 19 mars 2026, 75 des
-76 autres versions de cette action ont été piratées (vol de secrets) ; seule celle-ci, protégée par une publication immuable, ne l'a pas été.
+`make supplychain` lance la version complète depuis un poste. L'action Trivy est épinglée à la **v0.35.0** : le 19 mars 2026,
+76 des 77 versions de cette action ont été remplacées par un voleur de secrets ; seule celle-ci est restée saine
+(avis officiel GHSA-69fq-xp46-6x23).
 
 Pour mettre à jour une action épinglée : `git ls-remote https://github.com/actions/checkout "refs/tags/vX.Y.Z"` donne le numéro de commit à
 copier dans le workflow (avec la version en commentaire).
@@ -284,13 +313,15 @@ copier dans le workflow (avec la version en commentaire).
 ## Limites connues
 
 - Les hooks sont locaux : `git commit --no-verify` les contourne (visible dans le journal), et un
-  `git push --no-verify` n'est pas détectable en local. Le contrôle côté serveur (GitHub Actions) rejoue les contrôles, mais il ne bloque la fusion qu'une fois la protection de la branche `main` activée.
+  `git push --no-verify` n'est pas détectable en local. Le contrôle côté serveur (GitHub Actions) rejoue les contrôles, et la protection de `main` (règle `protection-main`) interdit la fusion tant qu'ils ne sont pas verts. Chez un client, cette règle est à activer à la main.
 - Les hooks ne sont pas copiés par `git clone` : chaque développeur lance `sh scripts/install.sh`.
 - Le contrôle du commit analyse le dossier de travail, pas uniquement les fichiers de l'index.
 - Les analyses Bandit et les règles Semgrep couvrent le Python.
 - Les contrôles qui interrogent Internet (Trivy, OSV, PyPI) ne tournent qu'en CI : les hooks Git restent utilisables hors ligne. Ils ne voient pas
   une faille que personne n'a encore publiée, ni une dépendance indirecte absente de `requirements.txt`.
 - OWASP : l'analyse statique ne détecte pas tout (contrôle d'accès par objet, solidité d'une conception, alertes en production). La page OWASP du tableau de bord dit, catégorie par catégorie, ce qui n'est pas vu.
+- Chez un client, le code placé hors des `sources` (autres dossiers) n'est pas analysé : ajoutez ces dossiers à `securegate.json`.
+- Un commentaire `# nosecret` écarte aussi les alertes Bandit de la même ligne (Bandit y lit « nosec ») : à réserver aux faux positifs vérifiés.
 - Semgrep ignore par défaut les dossiers nommés `tests` : les règles s'appliquent au code des `sources`, pas aux tests.
 
 ## Recettes
@@ -298,6 +329,8 @@ copier dans le workflow (avec la version en commentaire).
 - Sprint 4 (chaîne, RT-01 à RT-03) : `docs/recette_sprint4.md`
 - Sprint 5 (hooks, installation, démonstration, Docker, RT-04 à RT-08) : `docs/recette_sprint5.md`
 - Phase C (couverture OWASP Top 10, RT-09 à RT-14) : `docs/recette_owasp.md`
+- Sprint 6 (GitHub Actions, SBOM, Trivy, protection de `main`, RT-15 à RT-23) : `docs/recette_sprint6.md`
+- Sprint 7 (contrôle complet, workflow client, simulation, démo en direct, RT-24 à RT-29) : `docs/recette_sprint7.md`
 
 ## État d'avancement
 
@@ -306,8 +339,11 @@ copier dans le workflow (avec la version en commentaire).
 - [x] Sprint 3 : contrôles de sécurité
 - [x] Sprint 4 : orchestrateur et blocage (chaîne en 5 étapes, messages clairs, traces, options)
 - [x] Sprint 5 : lancement en deux étapes, hooks Git, diagnostic, démonstration, Docker Compose et recette
-- [ ] Extension A : dashboard du chef de projet (journal des contrôles : fait ; interface web : à venir)
-- [ ] Extension B : analyse du projet d'un client
-- [ ] Sprint 6 : GitHub Actions (6.1 fait), SBOM (6.2 fait), Trivy et chaîne d'approvisionnement (6.3 fait), protection de `main`, dossier de soutenance
+- [x] Phases A et B : journal, tableau de bord, serveur central multi-postes, `securegate init`, projets d'exemple
+- [x] Phase C : couverture OWASP Top 10 (2025)
+- [x] Sprint 6 : GitHub Actions, SBOM, Trivy et chaîne d'approvisionnement, protection de `main`
+- [x] Sprint 7 : SecureGate se contrôle en entier, workflow GitHub pour les clients, simulation d'un client
+- [ ] Rapport final et soutenance
 
-Versions publiées : `v0.1-sprint1`, `v0.2-sprint2`, `v0.3-sprint3`, `v0.4-sprint4`, `v0.5-sprint5`.
+Versions publiées : `v0.1-sprint1`, `v0.2-sprint2`, `v0.3-sprint3`, `v0.4-sprint4`, `v0.5-sprint5`, `v0.6-dashboard`, `v0.7-owasp`,
+`v0.8-sprint6`, `v0.9-sprint7`.

@@ -18,7 +18,7 @@ HOTE = "127.0.0.1"  # le tableau de bord n'est accessible que depuis cet ordinat
 PORT = 8080
 LIMITE_PAR_DEFAUT = 50
 LIMITE_MAX = 500
-RAFRAICHISSEMENT_S = 10
+RAFRAICHISSEMENT_S = 2  # la page se met à jour toute seule (static/direct.js), sans rechargement visible
 JOURS_GRAPHIQUE = 14
 LIMITE_EXPORT = 5000
 LIMITE_ANALYSE = 5000
@@ -39,7 +39,7 @@ LIBELLES_VERDICTS = {
 CLASSES = {"AUTORISEE": "ok", "PARTIEL": "ok", "BLOQUEE": "ko", "ENVIRONNEMENT": "ko", "NON_CONTROLE": "warn"}
 LIBELLES_ETAPES = {"ok": "Réussie", "echec": "Échec", "env": "Environnement", "non_execute": "Non exécutée"}
 CLASSES_ETAPES = {"ok": "ok", "echec": "ko", "env": "ko", "non_execute": "warn"}
-ORIGINES = {"pre-commit": "Commit", "pre-push": "Push", "docker": "Docker", "ci": "CI", "manuel": "Manuel", "demo": "Démo"}
+ORIGINES = {"pre-commit": "Commit", "pre-push": "Push", "docker": "Docker", "ci": "CI", "serveur": "Serveur", "manuel": "Manuel", "demo": "Démo"}
 
 REQUETE_LISTE = """
 SELECT * FROM evenements
@@ -306,7 +306,7 @@ def create_app(db_path=None, demo=False, mot_de_passe=None):
     @application.after_request
     def entetes_de_securite(reponse):
         reponse.headers["Content-Security-Policy"] = (
-            "default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'")
+            "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'")
         reponse.headers["X-Content-Type-Options"] = "nosniff"
         reponse.headers["Cache-Control"] = "no-store"
         return reponse
@@ -328,7 +328,7 @@ def create_app(db_path=None, demo=False, mot_de_passe=None):
 
     @application.context_processor
     def contexte_commun():
-        return {"demo": demo}
+        return {"demo": demo, "delai": RAFRAICHISSEMENT_S, "en_direct": request.args.get("auto") != "0"}
 
     @application.get("/evenement/<int:identifiant>")
     def page_evenement(identifiant):

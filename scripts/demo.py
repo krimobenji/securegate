@@ -66,9 +66,9 @@ class Demo:
             try:
                 tar.extractall(self.projet, filter="data")
             except TypeError:
-                tar.extractall(self.projet)
+                tar.extractall(self.projet)  # nosec B202  # archive produite juste au-dessus par notre propre « git archive »
         for nom in ("pre-commit", "pre-push", "post-commit"):
-            os.chmod(self.projet / "hooks" / nom, 0o755)
+            os.chmod(self.projet / "hooks" / nom, 0o755)  # nosec B103  # un hook Git doit être exécutable
         os.symlink(RACINE / ".venv", self.projet / ".venv")
         self.git("init", "-q")
         self.git("symbolic-ref", "HEAD", "refs/heads/main")

@@ -5,8 +5,8 @@
 #   - chaque action tierce est épinglée par son numéro de commit complet (le commentaire donne la version) ;
 #   - le jeton du workflow est en lecture seule ;
 #   - aucune donnée venant d'un tiers (titre de PR, nom de branche...) n'est insérée dans une commande ;
-#   - l'action Trivy n'est utilisée qu'à la version v0.35.0 : le 19 mars 2026, 75 de ses 76 autres versions ont été piratées
-#     (voleur de secrets) ; seule celle-ci était protégée. Le numéro de commit épinglé ne change pas, même si un tag est piraté.
+#   - l'action Trivy n'est utilisée qu'à la version v0.35.0 : le 19 mars 2026, 76 de ses 77 versions ont été piratées
+#     (voleur de secrets, avis GHSA-69fq-xp46-6x23) ; seule celle-ci est restée saine. Le numéro de commit épinglé ne change pas, même si un tag est piraté.
 name: SecureGate
 
 on:

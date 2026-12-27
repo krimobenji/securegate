@@ -2,6 +2,7 @@
 """Journal SecureGate : mémorise chaque contrôle (commit, push, Docker...) dans une base SQLite."""
 import argparse
 import json
+import os
 import sqlite3
 import socket
 import subprocess
@@ -12,8 +13,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-BASE_PAR_DEFAUT = RACINE / "rapports" / "securegate.db"
-SOURCES = ("manuel", "pre-commit", "pre-push", "docker", "ci", "demo")
+# SECUREGATE_RAPPORTS permet de ranger le journal et les traces ailleurs (simulation : un journal par développeur)
+DOSSIER_RAPPORTS = Path(os.environ.get("SECUREGATE_RAPPORTS") or RACINE / "rapports").resolve()
+BASE_PAR_DEFAUT = DOSSIER_RAPPORTS / "securegate.db"
+SOURCES = ("manuel", "pre-commit", "pre-push", "docker", "ci", "serveur", "demo")
 VERDICTS = ("AUTORISEE", "PARTIEL", "BLOQUEE", "ENVIRONNEMENT", "NON_CONTROLE")
 MARQUEUR = "##SECUREGATE-EVENT## "  # ligne émise par le conteneur, lue par scripts/docker_pipeline.py
 FENETRE_LIAISON = timedelta(minutes=30)
@@ -95,7 +98,8 @@ def git_sortie(racine, *args):
 
 def contexte_git(racine):
     return {
-        "branche": git_sortie(racine, "rev-parse", "--abbrev-ref", "HEAD"),
+        # symbolic-ref connaît la branche même avant le tout premier commit ; rev-parse sert quand HEAD est détachée
+        "branche": git_sortie(racine, "symbolic-ref", "--short", "HEAD") or git_sortie(racine, "rev-parse", "--abbrev-ref", "HEAD"),
         "auteur": git_sortie(racine, "config", "user.name"),
         "commit": git_sortie(racine, "rev-parse", "--short", "HEAD"),
         "message": git_sortie(racine, "log", "-1", "--format=%s"),

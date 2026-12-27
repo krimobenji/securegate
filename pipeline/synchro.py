@@ -70,7 +70,7 @@ def appeler(config, chemin, charge=None, delai=DELAI_S):
         config["url"] + chemin, method="POST" if charge is not None else "GET",
         data=json.dumps(charge).encode("utf-8") if charge is not None else None,
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + config["token"]})
-    with http.urlopen(requete, timeout=delai) as reponse:  # nosec B310 : schéma http(s) vérifié dans lire_config
+    with http.urlopen(requete, timeout=delai) as reponse:  # nosec B310  # schéma http(s) vérifié dans lire_config
         return json.loads(reponse.read(1_000_000).decode("utf-8"))
 
 
