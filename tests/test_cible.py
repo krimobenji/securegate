@@ -277,9 +277,9 @@ def test_etape_non_applicable_enregistree_dans_le_journal(isole, tmp_path):
 
 
 def test_securegate_lui_meme_reste_controle_comme_avant(isole):
-    assert devsecops.CONFIG is None and devsecops.sources_controlees() == ["app"]
+    assert devsecops.CONFIG is None and devsecops.sources_controlees() == ["app", "pipeline", "security", "dashboard", "scripts"]
     cmd = devsecops.etapes()[0]["cmd"]
-    assert "--cov=app" in cmd and "--cov-fail-under=80" in cmd
+    assert "--cov=app" in cmd and "--cov=pipeline" in cmd and "--cov-fail-under=80" in cmd
 
 
 # --- liaison commit / contrôle : un projet ne vole pas l'événement d'un autre ----------------
@@ -346,6 +346,8 @@ def test_init_refuse_un_projet_sans_python(tmp_path, capsys):
 
 
 def test_init_refuse_securegate_lui_meme(capsys):
+    if not (RACINE / ".git").exists():
+        pytest.skip("pas de dépôt Git ici (image Docker : .git est exclu par .dockerignore)")
     assert cli.main(["init", "--cible", str(RACINE)]) == 64
     assert "install.sh" in capsys.readouterr().out
 
@@ -480,3 +482,34 @@ def test_hook_post_commit_ne_bloque_jamais(tmp_path, faux_moteur, monkeypatch):
     (client / "a.txt").write_text("a")
     git(client, "add", "a.txt")
     assert git(client, "commit", "-m", "x", "--no-verify").returncode == 0
+
+
+# --- secrets hors des sources : racine du projet et fichiers .env ----------------------------
+
+def test_secret_dans_un_env_ou_a_la_racine_est_bloque(isole, tmp_path, capsys):
+    for fichier, contenu in ((".env", "DB_PASSWORD=hunter2-prod\n"), ("reglages.py", 'password = "azerty-prod-2026"\n'),
+                             ("deploiement/.env.production", "API_KEY=abcdef123456\n")):
+        client = creer_client(tmp_path, "client-" + fichier.replace("/", "-").replace(".", ""))
+        (client / fichier).parent.mkdir(parents=True, exist_ok=True)
+        (client / fichier).write_text(contenu)
+        git(client, "add", "-f", "-A")
+        devsecops.CIBLE, devsecops.CONFIG = devsecops.RACINE, None
+        assert lancer(client, "--stages", "3") == 20
+        assert fichier in capsys.readouterr().out
+
+
+def test_env_ignore_par_git_modele_et_tests_ne_bloquent_pas(isole, tmp_path):
+    client = creer_client(tmp_path)
+    (client / ".gitignore").write_text(".env\n")
+    (client / ".env").write_text("DB_PASSWORD=hunter2-prod\n")                 # gardé sur le poste : bonne pratique
+    (client / ".env.example").write_text("DB_PASSWORD=mettre-ici-la-valeur\n")  # modèle à compléter
+    (client / "tests" / "test_x.py").write_text('def test_x():\n    password = "faux-secret"\n')
+    git(client, "add", "-A")
+    assert lancer(client, "--stages", "3") == 0
+
+
+def test_fichiers_sensibles_sans_git_ou_avec_tout_le_projet(isole, tmp_path, monkeypatch):
+    monkeypatch.setattr(devsecops, "CIBLE", tmp_path)
+    assert devsecops.fichiers_sensibles() == []
+    monkeypatch.setattr(devsecops, "CONFIG", {"sources": ["."]})
+    assert devsecops.fichiers_sensibles() == []

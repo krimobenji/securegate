@@ -24,7 +24,8 @@ cd ~/mon-projet
 ```bash
 securegate init
 ```
-Cela crée `securegate.json` (à commiter pour que toute l'équipe contrôle la même chose) et installe les contrôles Git.
+Cela crée `securegate.json` et `.github/workflows/securegate.yml` (à commiter tous les deux : toute l'équipe contrôle la même chose),
+et installe les contrôles Git. Les hooks ne voyagent pas avec `git clone` : chaque développeur lance `securegate init` une fois.
 
 **4. Premier contrôle, sans rien commiter**
 ```bash
@@ -34,6 +35,18 @@ securegate check
 **5. Travailler normalement**
 `git commit` et `git push` sont contrôlés automatiquement. Si c'est refusé, le message indique le fichier, la ligne,
 la règle et comment corriger. Corrigez, puis recommencez.
+
+## Rendre le contrôle non contournable (GitHub)
+
+Les hooks tournent sur le poste du développeur : `--no-verify` les évite. Pour fermer cette porte, une seule fois sur GitHub :
+
+1. Poussez le projet avec son fichier `.github/workflows/securegate.yml`, et attendez un premier run vert (onglet **Actions**).
+2. **Settings > Rules > Rulesets > New branch ruleset** : statut *Active*, liste de contournement vide, cible *Default branch*.
+3. Cochez *Require a pull request before merging* et *Require status checks to pass*, puis ajoutez le contrôle **`SecureGate`**.
+
+Dès lors, un code refusé ne peut plus entrer dans la branche principale, même poussé avec `--no-verify`.
+Le workflow utilise une version de SecureGate fixée par son numéro de commit. Pour la mettre à jour : `git pull` dans le dossier SecureGate,
+puis `securegate init --forcer` dans votre projet (attention : `securegate.json` est aussi régénéré, comparez avec `git diff`).
 
 ## Essayer d'abord sur les exemples
 
@@ -63,7 +76,7 @@ suivant apparaît (injection SQL, code 30). Le projet `projet-sain` est autoris�
 | Clé | Rôle |
 |---|---|
 | `nom` | nom affiché dans le tableau de bord du chef de projet (le même pour toute l'équipe) |
-| `sources` | dossiers de code à analyser (secrets, Bandit, Semgrep) |
+| `sources` | dossiers de code à analyser (secrets, Bandit, Semgrep). Les fichiers de la racine et les `.env` suivis par Git sont toujours lus pour les secrets |
 | `tests` | commande de tests ; `null` si le projet n'a pas de tests ; `couverture_min` (ex. 80) exige une couverture |
 | `demarrage` | pour vérifier que l'application démarre : `{ "commande": "{python} app.py --port {port}", "chemin": "/health" }` |
 
@@ -103,6 +116,6 @@ vérifiées, et le tableau de bord le montre. Ajoutez des tests : c'est la meill
 - Seuls les projets **Python** sont contrôlés pour l'instant.
 - Si le projet utilise déjà des hooks personnalisés (`core.hooksPath`, husky...), SecureGate ne les modifie pas.
 - `git commit --no-verify` contourne les contrôles locaux : SecureGate le **détecte** et le signale au chef de projet,
-  mais ne peut pas l'empêcher à 100 %.
+  mais ne peut pas l'empêcher sur son poste. C'est le contrôle GitHub, rendu obligatoire, qui bloque.
 - `securegate.json` contient des commandes exécutées sur votre poste (comme les tests du projet) : ne l'acceptez que
   de dépôts de confiance.

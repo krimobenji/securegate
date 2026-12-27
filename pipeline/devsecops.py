@@ -25,10 +25,15 @@ except ImportError:  # lancé comme script : le dossier pipeline/ est dans le ch
     import synchro
 from security import dependances
 from security import owasp as catalogue
+from security.secret_scan import EXTENSIONS as EXTENSIONS_SECRETS
 CIBLE = RACINE                                   # le projet contrôlé (par défaut : SecureGate lui-même)
 CONFIG = None                                    # configuration du projet contrôlé (None = mode historique)
 PY = sys.executable
 NB_ETAPES = 5
+SOURCES_SECUREGATE = ("app", "pipeline", "security", "dashboard", "scripts")  # SecureGate se contrôle en entier
+COUVERTURE_SECUREGATE = 80
+MODELES_ENV = re.compile(r"\.(example|exemple|sample|template|dist)$")
+FICHIERS_SENSIBLES_MAX = 500
 MAX_CONSTATS = 5
 MAX_AVERTISSEMENTS = 5
 
@@ -59,8 +64,28 @@ def chemin_relatif(chemin):
 
 
 def sources_controlees():
-    """Dossiers analysés : ceux de securegate.json, ou « app » pour SecureGate lui-même."""
-    return list(CONFIG["sources"]) if CONFIG else ["app"]
+    """Dossiers analysés : ceux de securegate.json, ou tout le code de SecureGate quand il se contrôle lui-même."""
+    return list(CONFIG["sources"]) if CONFIG else list(SOURCES_SECUREGATE)
+
+
+def fichiers_sensibles():
+    """Fichiers suivis par Git, hors des sources, où un secret est souvent oublié : racine du projet et fichiers .env.
+
+    Seuls les fichiers suivis comptent : un .env gardé sur le poste et ignoré par Git est la bonne pratique.
+    Les modèles sans valeur réelle (.env.example, .env.sample...) ne sont pas ajoutés.
+    """
+    if "." in sources_controlees():
+        return []  # tout le projet est déjà analysé
+    retenus = []
+    for nom in (journal.git_sortie(CIBLE, "ls-files", "-z") or "").split("\0"):
+        chemin = Path(nom)
+        if not nom or not (CIBLE / nom).is_file():
+            continue
+        est_env = chemin.name.startswith(".env") and not MODELES_ENV.search(chemin.name)
+        a_la_racine = len(chemin.parts) == 1 and chemin.suffix in EXTENSIONS_SECRETS and not chemin.name.startswith(".env")
+        if est_env or a_la_racine:
+            retenus.append(nom)
+    return retenus[:FICHIERS_SENSIBLES_MAX]
 
 
 def source_principale():
@@ -163,7 +188,7 @@ def smoke_test():
             limite = time.monotonic() + delai
             while time.monotonic() < limite and serveur.poll() is None:
                 try:
-                    with urllib.request.urlopen(url, timeout=1) as reponse:  # nosec B310 : http://127.0.0.1 uniquement
+                    with urllib.request.urlopen(url, timeout=1) as reponse:  # nosec B310  # http://127.0.0.1 uniquement
                         corps = reponse.read().decode("utf-8", "replace")
                     if CONFIG:
                         resultat = (True, "GET %s : %d" % (chemin, reponse.status))
@@ -207,8 +232,9 @@ def etapes():
     if semgrep:
         commande_semgrep = [semgrep, "--config", str(RACINE / "security" / "semgrep"), "--metrics=off",
                             "--disable-version-check", "--quiet", "--json", *sources]
-    if CONFIG is None:  # SecureGate se contrôle lui-même : comportement historique
-        tests = {"cmd": [PY, "-m", "pytest", "-q", "--cov=app", "--cov-fail-under=80"], "non_applicable": None}
+    if CONFIG is None:  # SecureGate se contrôle lui-même (application cible et outil)
+        tests = {"cmd": [PY, "-m", "pytest", "-q", *("--cov=" + s for s in sources),
+                         "--cov-fail-under=%d" % COUVERTURE_SECUREGATE], "non_applicable": None}
         demarrage = {"non_applicable": None}
     else:
         tests = commande_des_tests()
@@ -218,7 +244,7 @@ def etapes():
         {"num": 1, "nom": "Tests fonctionnels", "code": 10, "analyse": analyser_pytest, **tests},
         {"num": 2, "nom": "Démarrage de l'application", "code": 15, "fonction": smoke_test, **demarrage},
         {"num": 3, "nom": "Détection de secrets", "code": 20, "analyse": analyser_secrets,
-         "cmd": [PY, str(RACINE / "security" / "secret_scan.py"), *sources]},
+         "cmd": [PY, str(RACINE / "security" / "secret_scan.py"), *sources, *fichiers_sensibles()]},
         {"num": 4, "nom": "Analyse Bandit", "code": 30, "analyse": analyser_bandit,
          "cmd": [PY, "-m", "bandit", "-r", *sources, "-ll", "-q", "-f", "json"]},
         {"num": 5, "nom": "Règles Semgrep", "code": 40, "analyse": analyser_semgrep,
@@ -338,7 +364,7 @@ import io
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
-DOSSIER_RAPPORTS = RACINE / "rapports"
+DOSSIER_RAPPORTS = journal.DOSSIER_RAPPORTS
 DETAIL_MAX = 4000
 
 

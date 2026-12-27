@@ -5,12 +5,16 @@ Exécutée par : BENJELLOUN Abdelkrim. Les cases « Résultat obtenu » et « Pr
 | Test | Scénario | Résultat attendu | Résultat obtenu | Preuve |
 |---|---|---|---|---|
 | RT-15 | Push d'une branche sans défaut | Workflow SecureGate vert : job `approvisionnement`, puis `chaine` en Python 3.12 et 3.14 | OK (6.1, 6.2) | docs/preuves/abdelkrim/RT15_actions_liste.png, RT15_actions_detail.png |
-| RT-16 | Secret commité sur une branche jetable (`git push --no-verify`) | Job `chaine` rouge à l'étape 3 (code 20) malgré le contournement des hooks | À exécuter | docs/preuves/abdelkrim/RT16_actions_bloque.png |
-| RT-17 | Télécharger l'artefact `sbom-cyclonedx` | Fichier CycloneDX 1.6 listant les 14 dépendances de `requirements.txt` | À exécuter | docs/preuves/abdelkrim/RT17_sbom_artefact.png, sbom.cdx.json |
-| RT-18 | Push sans défaut après 6.3 | Job `approvisionnement` vert : résumé Trivy (0 CRITICAL/HIGH), tableau des bibliothèques, artefact `rapports-approvisionnement` | À exécuter | docs/preuves/abdelkrim/RT18_approvisionnement_vert.png |
+| RT-16 | Secret commité sur une branche jetable (`git push --no-verify`) | Job `chaine` rouge à l'étape 3 (code 20) malgré le contournement des hooks | Non exécuté sur ce dépôt ; scénario repris chez le client fictif (RT-27) | – |
+| RT-17 | Télécharger l'artefact `sbom-cyclonedx` | Fichier CycloneDX 1.6 listant les 14 dépendances de `requirements.txt` | Non exécuté (l'artefact est produit à chaque run vert) | – |
+| RT-18 | Push après 6.3c (exception `mcp`) | Job `approvisionnement` vert, puis `chaine` en 3.12 et 3.14 | OK (runs #7 et #8, 2026-12-16) | docs/preuves/abdelkrim/S6_historique_actions.png |
 | RT-18b | Premier run après 6.3 (image `python:3.12-slim` + git) | Job `approvisionnement` rouge à « Décision sur les vulnérabilités de l'image » : dizaines de HIGH Debian (util-linux, expat, git, libc…), presque toutes sans correctif | OK (blocage réel, 2026-12-15) | docs/preuves/abdelkrim/RT18b_image_bloquee.png |
-| RT-19 | `urllib3==1.26.4` ajouté à `requirements.txt` sur une branche jetable | Job `approvisionnement` rouge : Trivy signale HIGH avec la version corrigée (1.26.5) ; le job `chaine` n'est PAS lancé (« skipped ») | À exécuter | docs/preuves/abdelkrim/RT19_trivy_bloque.png |
-| RT-20 | Projet local avec `import numpy` sans déclaration et `reqeusts==2.0.0` dans `requirements.txt` | `scripts/supplychain.py` : constats `typosquatting` (reqeusts → requests) et `import-non-declare` (numpy), gravité Haute, code de sortie 1 ; la même vérification hors ligne est faite par la chaîne locale (étape 5, code 40) | À exécuter | docs/preuves/abdelkrim/RT20_supplychain_local.txt |
+| RT-18c | Run après 6.3b (règle de l'image assouplie pour les failles sans correctif) | 69 failles CRITICAL/HIGH sans correctif en avertissement séparé ; une seule bloquante : `mcp 1.29.0` (CVE-2026-115563), dépendance indirecte de Semgrep | OK (blocage réel, 2026-12-16) | docs/preuves/abdelkrim/RT18c_image_mcp.png |
+| RT-19 | `urllib3==1.26.4` ajouté à `requirements.txt` sur une branche jetable | Job `approvisionnement` rouge : Trivy signale HIGH avec la version corrigée (1.26.5) ; le job `chaine` n'est PAS lancé (« skipped ») | Non exécuté (RT-18b et RT-18c montrent déjà des blocages réels par Trivy) | – |
+| RT-20 | Projet local avec `import numpy` sans déclaration et `reqeusts==2.0.0` dans `requirements.txt` | `scripts/supplychain.py` : constats `typosquatting` (reqeusts → requests) et `import-non-declare` (numpy), gravité Haute, code de sortie 1 ; la même vérification hors ligne est faite par la chaîne locale (étape 5, code 40) | Non exécuté ; scénario repris par la scène « partenaire » de la simulation (RT-26) | – |
+| RT-21 | Règle GitHub `protection-main` | Active, aucune exception, cible `main`, Pull Request et 3 contrôles obligatoires | OK (2026-12-15) | docs/preuves/abdelkrim/RT21_ruleset_main.png |
+| RT-22 | `git push origin main` direct | Hook local « autorisé », puis refus de GitHub (`GH013`) | OK (2026-12-15) | docs/preuves/abdelkrim/RT22_push_main_refuse.png |
+| RT-23 | Pull Request #5 `sprint6` vers `main` | Fusion impossible tant qu'un contrôle est rouge, puis « All checks have passed » et fusion | OK (2026-12-16) | docs/preuves/abdelkrim/RT23_pr_bloquee.png, RT23_pr_controles.png |
 
 ## Procédures
 
@@ -51,4 +55,4 @@ python3 ~/securegate/scripts/supplychain.py --cible .
 ## Limites connues
 - Trivy, OSV et PyPI sont interrogés en CI seulement. Si Internet manque, le job échoue (choix volontaire : un contrôle qui n'a pas tourné ne prouve rien).
 - Seules les dépendances nommées dans `requirements*.txt` sont inventoriées ; les dépendances indirectes (celles des dépendances) apparaissent dans l'analyse de l'image Docker, pas dans le SBOM.
-- Les noms proches d'un paquet connu sont comparés à une liste de ~150 paquets très utilisés, pas à tout PyPI.
+- Les noms proches d'un paquet connu sont comparés à une liste de 156 paquets très utilisés, pas à tout PyPI.

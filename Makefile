@@ -1,6 +1,7 @@
 PYTHON ?= python3
 VENV   := .venv
 PY     := $(VENV)/bin/python
+SOURCES := app pipeline security dashboard scripts
 export PATH := $(CURDIR)/$(VENV)/bin:$(PATH)
 
 .DEFAULT_GOAL := help
@@ -17,16 +18,16 @@ test: ## Lance les tests fonctionnels (pytest)
 	$(PY) -m pytest -v
 
 coverage: ## Tests avec couverture de code (seuil bloquant : 80 %)
-	$(PY) -m pytest -q --cov=app --cov-report=term-missing --cov-fail-under=80
+	$(PY) -m pytest -q $(addprefix --cov=,$(SOURCES)) --cov-report=term-missing --cov-fail-under=80
 
 secrets: ## Détecteur de secrets (bloquant)
-	$(PY) security/secret_scan.py app
+	$(PY) security/secret_scan.py $(SOURCES)
 
 bandit: ## Analyse Bandit, gravité MEDIUM et plus (bloquant)
-	./scripts/run_bandit.sh
+	./scripts/run_bandit.sh $(SOURCES)
 
 semgrep: ## Règles Semgrep maison (bloquant)
-	./scripts/run_semgrep.sh
+	./scripts/run_semgrep.sh $(SOURCES)
 
 securite: secrets bandit semgrep ## Les trois contrôles de sécurité à la suite
 
@@ -119,3 +120,7 @@ cli: ## Installe la commande securegate (utilisable dans tous les projets)
 .PHONY: exemples
 exemples: ## Controle les deux projets d'exemple (un sain, un avec des defauts)
 	python3 -m pytest -q tests/test_exemples.py
+
+.PHONY: simulation
+simulation: ## Client fictif : 1 chef de projet, 3 developpeurs, 7 scenes (ARGS="--pause" ou "--recommencer")
+	python3 scripts/simulation.py jouer $(ARGS)

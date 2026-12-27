@@ -264,7 +264,7 @@ def _requete(url, corps=None):
         en_tetes["Content-Type"] = "application/json"
     demande = urllib.request.Request(url, data=donnees, headers=en_tetes)
     try:
-        with urllib.request.urlopen(demande, timeout=DELAI_RESEAU) as reponse:  # nosec B310 : https vérifié ci-dessus
+        with urllib.request.urlopen(demande, timeout=DELAI_RESEAU) as reponse:  # nosec B310  # https vérifié ci-dessus
             return json.loads(reponse.read().decode("utf-8"))
     except urllib.error.HTTPError as erreur:
         if erreur.code == 404:

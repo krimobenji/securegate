@@ -4,7 +4,7 @@
 # de gravité moyenne sont ignorés ici : la chaîne complète « make pipeline » les affiche).
 CIBLES=("$@")
 if [ ${#CIBLES[@]} -eq 0 ]; then
-  CIBLES=(app)
+  CIBLES=(app pipeline security dashboard scripts)
 fi
 exec semgrep \
   --config security/semgrep \

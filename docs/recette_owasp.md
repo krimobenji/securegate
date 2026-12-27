@@ -9,7 +9,7 @@ Exécutée par : BENJELLOUN Abdelkrim. Les preuves sont dans `docs/preuves/abdel
 | RT-11 | Une seule erreur avalée (`except ValueError: pass`) : niveau `haute`, puis niveau `moyenne` dans `securegate.json` | AUTORISÉE avec 1 avertissement A10, puis BLOQUÉE (code 40) | OK | RT11_niveau_haute_moyenne.txt |
 | RT-12 | Règle placée dans `owasp.ignorer`, puis commentaire `# nosemgrep` | l'alerte disparaît, la livraison est autorisée | OK | RT12_regle_ignoree.txt |
 | RT-13 | `requirements.txt` avec `--index-url http://...` | BLOQUÉE (code 40), catégorie A03 | OK | RT13_source_http.txt |
-| RT-14 | Page **OWASP** du tableau de bord après RT-10 et RT-11 | 10 catégories, couverture et limites visibles, compteurs non nuls | OK | RT14_dashboard_owasp.png |
+| RT-14 | Page **OWASP** du tableau de bord après RT-10 et RT-11 | 10 catégories, couverture et limites visibles, compteurs non nuls | OK (capture à joindre) | RT14_dashboard_owasp.png |
 
 ## Fonctionnement vérifié automatiquement
 

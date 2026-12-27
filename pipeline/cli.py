@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """securegate : brancher SecureGate sur n'importe quel projet Python.
 
-  securegate init      installe les hooks Git et crée securegate.json dans le projet courant
+  securegate init      installe les hooks Git, crée securegate.json et le contrôle GitHub Actions du projet
   securegate check     lance la chaîne de contrôle maintenant, sans faire de commit
   securegate status    montre ce qui est installé et ce qui manque
   securegate retirer   enlève les hooks SecureGate de ce projet
@@ -16,8 +16,9 @@ import sys
 from pathlib import Path
 
 try:
-    from pipeline import journal, projet, synchro
+    from pipeline import ci_client, journal, projet, synchro
 except ImportError:  # lancé comme script
+    import ci_client
     import journal
     import projet
     import synchro
@@ -152,7 +153,7 @@ def commande_init(args):
         except projet.ConfigInvalide as erreur:
             print("Erreur : %s est invalide : %s\nCorrigez-le, ou relancez avec --forcer pour le régénérer." % (projet.NOM_FICHIER, erreur))
             return 1
-        print("[1/3] Configuration : %s déjà présent, conservé" % projet.NOM_FICHIER)
+        print("[1/4] Configuration : %s déjà présent, conservé" % projet.NOM_FICHIER)
     else:
         if args.nom:
             proposition["nom"] = args.nom
@@ -162,7 +163,7 @@ def commande_init(args):
             print("Erreur : %s" % erreur)
             return 1
         projet.ecrire(cible, config)
-        print("[1/3] Configuration : %s créé (à commiter : toute l'équipe contrôle la même chose)" % projet.NOM_FICHIER)
+        print("[1/4] Configuration : %s créé (à commiter : toute l'équipe contrôle la même chose)" % projet.NOM_FICHIER)
     print("      sources contrôlées : %s ; tests : %s" % (", ".join(config["sources"]),
                                                           "oui" if config["tests"] else "aucun détecté"))
 
@@ -173,14 +174,33 @@ def commande_init(args):
             shutil.move(str(fichier), str(fichier) + SUFFIXE_SAUVEGARDE)
         fichier.write_text(contenu_hook(nom), encoding="utf-8")
         fichier.chmod(0o755)
-    print("[2/3] Hooks Git : %s installés dans %s" % (", ".join(HOOKS), dossier_hooks))
+    print("[2/4] Hooks Git : %s installés dans %s" % (", ".join(HOOKS), dossier_hooks))
 
-    print("[3/3] Liaison : %s" % liaison_serveur())
+    print("[3/4] GitHub Actions : %s" % installer_ci(cible, args))
+    print("[4/4] Liaison : %s" % liaison_serveur())
     print("\nTerminé. Étape suivante : « securegate check » pour lancer un premier contrôle.")
     print("Ensuite, chaque git commit et git push de ce projet est contrôlé automatiquement.")
     if not config["tests"]:
         print("Remarque : aucun test détecté, l'étape 1 sera « non applicable » (voir securegate.json).")
     return 0
+
+
+def installer_ci(cible, args):
+    """Écrit le contrôle côté serveur du projet (non contournable). Retourne la phrase à afficher."""
+    if args.sans_ci:
+        return "non créé (--sans-ci) : les contrôles locaux restent contournables avec --no-verify"
+    if not ci_client.heberge_sur_github(cible):
+        return "non créé : ce dépôt n'est pas hébergé sur GitHub"
+    fichier = Path(cible) / ci_client.CHEMIN
+    if fichier.exists() and not args.forcer:
+        return "%s déjà présent, conservé" % ci_client.CHEMIN
+    moteur = ci_client.reference_du_moteur(MOTEUR)
+    if moteur is None:
+        return "non créé : version publiée de SecureGate introuvable (le moteur n'est pas un clone de GitHub)"
+    fichier.parent.mkdir(parents=True, exist_ok=True)
+    fichier.write_text(ci_client.contenu(*moteur), encoding="utf-8")
+    return ("%s créé (à commiter). Rendez ensuite le contrôle « %s » obligatoire sur la branche principale"
+            % (ci_client.CHEMIN, ci_client.NOM_DU_CONTROLE))
 
 
 def liaison_serveur():
@@ -243,7 +263,9 @@ def commande_status(args):
         etat = etat_hook(dossier_hooks, nom)
         print("  %-12s : %s" % (nom, etat))
         problemes += etat != "installé"
-    print("\nServeur central : %s" % liaison_serveur())
+    print("\nGitHub Actions  : %s" % ("%s présent" % ci_client.CHEMIN if (cible / ci_client.CHEMIN).exists()
+                                      else "absent (les contrôles locaux sont contournables) : securegate init"))
+    print("Serveur central : %s" % liaison_serveur())
     print("Événements en attente d'envoi : %d" % synchro.nombre_en_attente(journal.BASE_PAR_DEFAUT))
     if problemes:
         print("\nÀ corriger : %d point(s). Pour les hooks : securegate init" % problemes)
@@ -285,6 +307,7 @@ def main(argv=None):
         parseur.add_argument("--cible", metavar="DOSSIER", help="projet visé (dossier courant par défaut)")
         if nom == "init":
             parseur.add_argument("--forcer", action="store_true", help="remplacer les hooks existants (sauvegardés) / régénérer securegate.json")
+            parseur.add_argument("--sans-ci", action="store_true", help="ne pas créer le contrôle GitHub Actions")
             parseur.add_argument("--nom", help="nom du projet dans le tableau de bord (dossier par défaut)")
         if nom == "check":
             parseur.add_argument("--stages", metavar="LISTE", help="par exemple 3-5")
