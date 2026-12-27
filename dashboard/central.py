@@ -32,14 +32,17 @@ SELECT COALESCE(emetteur, 'Local') AS nom, COUNT(*) AS total,
        MAX(date) AS dernier, COUNT(DISTINCT projet) AS projets, GROUP_CONCAT(DISTINCT machine) AS machines
 FROM evenements GROUP BY COALESCE(emetteur, 'Local')
 """
-REQUETE_UPSERT = """
+# Mise à jour d'abord, insertion ensuite : un « upsert » consommerait un numéro à chaque renvoi et laisserait des trous.
+REQUETE_COMPLETER = """
+UPDATE evenements SET commit_hash = :commit_hash, message = :message, recu_le = :recu_le
+WHERE uid = :uid AND emetteur = :emetteur
+"""
+REQUETE_INSERER = """
 INSERT INTO evenements (date, source, projet, branche, auteur, commit_hash, message, fichiers, verdict, code,
     etape_bloquante, duree_s, options, etapes, trace, detail, uid, machine, emetteur, recu_le, envoye)
 VALUES (:date, :source, :projet, :branche, :auteur, :commit_hash, :message, :fichiers, :verdict, :code,
     :etape_bloquante, :duree_s, :options, :etapes, :trace, :detail, :uid, :machine, :emetteur, :recu_le, 1)
-ON CONFLICT(uid) DO UPDATE SET commit_hash = excluded.commit_hash, message = excluded.message,
-    recu_le = excluded.recu_le
-WHERE evenements.emetteur = excluded.emetteur
+ON CONFLICT(uid) DO NOTHING
 """
 
 
@@ -227,7 +230,8 @@ def traiter_lot(chemin, emetteur, evenements):
                      options=json.dumps(ev["options"], ensure_ascii=False),
                      etapes=json.dumps(ev["etapes"], ensure_ascii=False))
         with connexion(chemin) as base:
-            ecrit = base.execute(REQUETE_UPSERT, ligne).rowcount > 0
+            ecrit = (base.execute(REQUETE_COMPLETER, ligne).rowcount > 0
+                     or base.execute(REQUETE_INSERER, ligne).rowcount > 0)
         if ecrit:
             acceptes.append(ev["uid"])
         else:

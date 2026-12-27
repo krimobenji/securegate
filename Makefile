@@ -124,3 +124,12 @@ exemples: ## Controle les deux projets d'exemple (un sain, un avec des defauts)
 .PHONY: simulation
 simulation: ## Client fictif : 1 chef de projet, 3 developpeurs, 7 scenes (ARGS="--pause" ou "--recommencer")
 	python3 scripts/simulation.py jouer $(ARGS)
+
+.PHONY: live chef dev
+PYTHON_LIVE := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
+live: ## Demo en direct, terminal 1 : serveur + tableau de bord vide (ARGS=--recommencer pour repartir de zero)
+	@$(PYTHON_LIVE) scripts/live.py demarrer $(ARGS)
+chef: ## Demo en direct, terminal 2 : le poste du chef de projet (NOM="Prenom" facultatif)
+	@$(PYTHON_LIVE) scripts/live.py poste --chef "$(NOM)"
+dev: ## Demo en direct, terminaux suivants : un poste de developpeur (NOM=Omar)
+	@$(PYTHON_LIVE) scripts/live.py poste "$(NOM)"

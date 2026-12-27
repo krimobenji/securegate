@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titre %}Machines{% endblock %}
 {% block contenu %}
-  <section class="panneau">
+  <section class="panneau" data-direct="machines">
     <h2>Machines et développeurs connectés</h2>
     <p class="sous-titre">Une ligne par jeton. Une machine est « silencieuse » si elle n'a rien envoyé depuis {{ silence }} jours ou plus :
       hooks désinstallés, poste éteint ou contrôles contournés.</p>

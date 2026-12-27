@@ -13,7 +13,7 @@
     <button type="submit">Filtrer</button>
     <a class="reinit" href="{{ url_for('page_owasp') }}">Réinitialiser</a>
   </form>
-  <section class="panneau">
+  <section class="panneau" data-direct="owasp">
     <h2>Couverture OWASP Top 10 ({{ annee }})</h2>
     <p>{{ o.couvertes }} catégories sur 10 sont couvertes de façon fiable ; les autres le sont en partie. Chaque ligne dit ce
        que SecureGate détecte, et surtout <strong>ce qu'il ne détecte pas</strong> : un contrôle automatique ne remplace pas une revue de sécurité.

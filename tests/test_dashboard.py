@@ -100,6 +100,15 @@ def test_pause_retire_le_rafraichissement(client):
     assert 'http-equiv="refresh"' not in client.get("/?auto=0").get_data(as_text=True)
 
 
+def test_page_en_direct_sans_rechargement(client):
+    for page in ("/", "/analyse", "/owasp", "/machines"):
+        texte = client.get(page).get_data(as_text=True)
+        assert "direct.js" in texte and "data-direct=" in texte, page
+    assert "direct.js" not in client.get("/?auto=0").get_data(as_text=True)
+    assert "direct.js" not in client.get("/rapport").get_data(as_text=True)
+    assert "connect-src 'self'" in client.get("/").headers["Content-Security-Policy"]
+
+
 # --- enregistrement des contrôles Docker ---
 
 def test_extraire_evenement():

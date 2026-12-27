@@ -1,14 +1,20 @@
 {% extends "base.html" %}
-{% block rafraichissement %}{% if rafraichir %}<meta http-equiv="refresh" content="{{ delai }}">{% endif %}{% endblock %}
+{% block rafraichissement %}{% if rafraichir %}<noscript><meta http-equiv="refresh" content="{{ delai }}"></noscript>{% endif %}{% endblock %}
 {% block actualisation %}
-  <p class="actualisation">
-    Mis à jour à {{ heure }} ·
-    {% if rafraichir %}actualisation toutes les {{ delai }} s · <a href="{{ lien_pause }}">Mettre en pause</a>
-    {% else %}en pause · <a href="{{ lien_reprise }}">Reprendre</a>{% endif %}
+  <p class="actualisation" data-direct="heure">
+    {% if rafraichir %}<span class="voyant" aria-hidden="true"></span>En direct · {{ heure }} · <a href="{{ lien_pause }}">Mettre en pause</a>
+    {% else %}En pause depuis {{ heure }} · <a href="{{ lien_reprise }}">Reprendre</a>{% endif %}
   </p>
 {% endblock %}
 {% block contenu %}
-  <section class="cartes" aria-label="Chiffres clés">
+  {% if lignes %}{% set d = lignes[0] %}
+  <section class="dernier {{ d.classe }}" data-direct="dernier" aria-label="Dernier contrôle" aria-live="polite">
+    <span class="legende">Dernier contrôle · {{ d.date }}</span>
+    <strong>{{ d.auteur or d.emetteur or "?" }} · {{ d.origine }} · {{ d.verdict }}</strong>
+    <span>{{ d.probleme or d.message or d.branche }}</span>
+  </section>
+  {% endif %}
+  <section class="cartes" data-direct="cartes" aria-label="Chiffres clés">
     <div class="carte"><span class="valeur">{{ stats.total }}</span><span class="legende">Contrôles enregistrés</span></div>
     <div class="carte ok"><span class="valeur">{{ stats.acceptes }}</span><span class="legende">Acceptés</span></div>
     <div class="carte ko"><span class="valeur">{{ stats.refuses }}</span><span class="legende">Refusés</span></div>
@@ -16,7 +22,7 @@
     <div class="carte"><span class="valeur">{{ stats.taux_refus }} %</span><span class="legende">Taux de refus</span></div>
   </section>
 
-  <section class="panneau" aria-label="Répartition par origine">
+  <section class="panneau" data-direct="origines" aria-label="Répartition par origine">
     <h2>Répartition par origine</h2>
     {% include "_origines.html" %}
   </section>
@@ -42,13 +48,14 @@
       <a class="reinit" href="{{ url_for('accueil') }}">Réinitialiser</a>
       <a class="reinit" href="{{ url_for('export_csv', origine=filtres.origine, verdict=filtres.verdict, projet=filtres.projet) }}">Exporter ce filtre (CSV)</a>
     </form>
+    <div data-direct="liste">
     {% if lignes %}
     <div class="defilement">
     <table>
       <thead><tr><th>N°</th><th>Date</th><th>Origine</th><th>Projet · branche</th><th>Auteur</th><th>Commit</th><th>Résultat</th><th>Code</th><th>Problème détecté</th></tr></thead>
       <tbody>
       {% for l in lignes %}
-        <tr>
+        <tr data-numero="{{ l.id }}">
           <td class="num"><a href="{{ url_for('page_evenement', identifiant=l.id) }}">{{ l.id }}</a></td>
           <td class="date">{{ l.date }}</td>
           <td><span class="origine">{{ l.origine }}</span></td>
@@ -64,5 +71,6 @@
     </table>
     </div>
     {% else %}<p class="vide">Aucun contrôle ne correspond à ces filtres. Faites un commit ou lancez <code>make pipeline</code> : il apparaîtra ici.</p>{% endif %}
+    </div>
   </section>
 {% endblock %}

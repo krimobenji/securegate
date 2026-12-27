@@ -152,7 +152,7 @@ class Simulation:
 
     # ---------- préparation ----------
     def demarrer_serveur(self):
-        self.base.parent.mkdir(parents=True)
+        self.base.parent.mkdir(parents=True, exist_ok=True)
         with open(self.dossier / "serveur-central" / "serveur.log", "w", encoding="utf-8") as sortie:
             self.serveur = subprocess.Popen(
                 [sys.executable, "-m", "dashboard", "--serveur", "--ecoute", "127.0.0.1", "--port", str(self.port), "--db", str(self.base)],

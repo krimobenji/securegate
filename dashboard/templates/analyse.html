@@ -13,5 +13,5 @@
     <button type="submit">Filtrer</button>
     <a class="reinit" href="{{ url_for('page_analyse') }}">Réinitialiser</a>
   </form>
-  {% include "_graphiques.html" %}
+  <div class="empile" data-direct="graphiques">{% include "_graphiques.html" %}</div>
 {% endblock %}

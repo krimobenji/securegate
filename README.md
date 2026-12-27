@@ -58,6 +58,7 @@ Avec Docker uniquement (rien à installer d'autre) : `make docker-pipeline`.
 | `make docker-pipeline` | Chaîne SecureGate dans un conteneur |
 | `make dashboard` / `make dashboard-demo` | Tableau de bord (vrai journal / données fictives) |
 | `make simulation` | Client fictif : un chef de projet, trois développeurs, sept scènes (`ARGS="--pause"`) |
+| `make live`, `make chef`, `make dev NOM=Omar` | Démo en direct : un terminal par personne, tableau de bord vide au départ |
 | `make sbom` / `make supplychain` | Inventaire des dépendances / paquets suspects (Internet requis) |
 | `make cli` | Installe la commande `securegate` pour les autres projets |
 
@@ -240,6 +241,10 @@ propres hooks, un serveur Git et un serveur central, puis joue sept scènes : du
 d'erreur exposée, un bug, une bibliothèque au nom piégé, et un tricheur qui utilise `--no-verify`. Le chef de projet voit tout dans son
 tableau de bord. Pour jouer les rôles à la main, avec un vrai dépôt GitHub : `docs/simulation_client.md`.
 
+**Démo en direct** : `make live`, puis `make chef` et `make dev NOM=Omar` dans d'autres terminaux. Le tableau de bord part de zéro et se met
+à jour toutes les 2 secondes, sans recharger la page. Le serveur Git local contrôle chaque push reçu (hook `pre-receive`), même envoyé avec
+`--no-verify`. Déroulé complet : `docs/demo_live.md`.
+
 ## Couverture OWASP Top 10 (2025)
 
 Chaque alerte est rangée dans une catégorie de l'OWASP Top 10 (2025) : le développeur voit *quel risque* il court, pas seulement la ligne en cause.
@@ -325,7 +330,7 @@ copier dans le workflow (avec la version en commentaire).
 - Sprint 5 (hooks, installation, démonstration, Docker, RT-04 à RT-08) : `docs/recette_sprint5.md`
 - Phase C (couverture OWASP Top 10, RT-09 à RT-14) : `docs/recette_owasp.md`
 - Sprint 6 (GitHub Actions, SBOM, Trivy, protection de `main`, RT-15 à RT-23) : `docs/recette_sprint6.md`
-- Sprint 7 (contrôle complet, workflow client, simulation, RT-24 à RT-28) : `docs/recette_sprint7.md`
+- Sprint 7 (contrôle complet, workflow client, simulation, démo en direct, RT-24 à RT-29) : `docs/recette_sprint7.md`
 
 ## État d'avancement
 

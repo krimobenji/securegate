@@ -91,3 +91,18 @@ code { font: 13px ui-monospace, Consolas, monospace; background: var(--fond); pa
   main { padding: 0; max-width: none; }
 }
 @media (max-width: 760px) { .fiche { grid-template-columns: 1fr; } .deux-colonnes { grid-template-columns: 1fr; } }
+
+/* --- tableau de bord en direct --- */
+.empile { display: grid; gap: 20px; }
+.voyant { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--ok); animation: battement 2s infinite; }
+.coupe .voyant { background: var(--ko); animation: none; }
+.dernier { display: grid; gap: 4px; padding: 16px 20px; border-radius: 12px; border: 1px solid var(--bord); border-left-width: 8px; background: var(--carte); }
+.dernier strong { font-size: 24px; line-height: 1.25; } .dernier .legende { color: var(--discret); font-size: 13px; }
+.dernier.ok { border-color: var(--ok); background: var(--ok-fond); } .dernier.ok strong { color: var(--ok); }
+.dernier.ko { border-color: var(--ko); background: var(--ko-fond); } .dernier.ko strong { color: var(--ko); }
+.dernier.warn { border-color: var(--warn); background: var(--warn-fond); } .dernier.warn strong { color: var(--warn); }
+tr.nouveau { animation: arrivee 6s ease-out; }
+@keyframes arrivee { from { background: var(--warn-fond); } to { background: transparent; } }
+@keyframes battement { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .voyant, tr.nouveau { animation: none; } }
+@media print { .dernier { display: none; } }
